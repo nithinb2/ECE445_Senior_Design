@@ -8,3 +8,21 @@ Thinking of doing a game or some type of music device. The game would be a small
 
 Did a long run and kept slowing down to change songs on my earbuds/phone, thinking of doing a running device that could change songs or adjust them based on how fast you are going? Would have to do either some kind of audio resampling or some kind of time stretching audio algorithm to change the speed, or could transition songs. The pro of transitioning songs would be that I wouldn't have to focus on adjusting or modifying the original songs, but if speed is changing a lot and drastically it may be hard to actually listen to a full song. Maybe adjust based on the speed a little bit, then if i sprint or start walking then change songs to something slower. Could analyze on the fly but might be easier if analyzed before. Figure out some type of controls that could work
 
+## 9/8
+
+ROUGH DRAFT OF PROJ PROPOSAL
+
+**Project Description**
+
+I like to run outside, and I always have a problem of finding good songs that match my running pace. While there are apps that you can use to find your average running pace and match that to the songs you are playing, what if there was a device so that it could play music based on how fast you are running? Having to stop to change songs and getting your stride messed up because the song is 2 bpm too high for your strides so it is slowly messing up your running efficiency can be a silent killer in running. I also hate taking my phone on runs, so this would fix multiple problems the myself, along with others, tend to share about running.
+
+**Expectations**
+
+Will need a motion sensor to store information about the running. An output source will be needed to be able to be able to play the music, most likely a 3.5mm aux jack. A storage device to store the songs, a microcontroller to be able to control which songs play based on the speed. Will need to find out how beat mapped songs are stored, possibly run a time stretching/resampling algorithm to each track if the speed of the user changes, add thresholds to the change in pace to play a faster song if the speed changes drastically enough (run into a sprint)
+
+**Goals**
+
+Device that, when turned on and used while running, can play songs with BPM's that match to your running speed, whether it be a slow jog or a run. Can slowly adjust over the past few paces as to not try to change song speed at every single pace, mostly to get a sample at the beginning then start playing music to try and keep you on pace. Once it is set, it checks to see if user is still moving or stopped, so it knows whether or not to try to continue beat matching (shouldn't when stopped, could make it so it pauses when you stop to try and get you motivated). Should be able to store songs on device, beat matching should be done reasonably fast (within a few seconds of changing speed).
+
+Having trouble finding groupmates, a few have already found groups and one has just fully not responded. May need to scale back based on how many (if any) partners I have.
+
