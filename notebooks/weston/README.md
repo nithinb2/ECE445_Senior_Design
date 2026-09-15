@@ -30,3 +30,11 @@ Having trouble finding groupmates, a few have already found groups and one has j
 
 For the PCB routing, make sure to do the power routing first. Those tend to take up the largest trace widths so it makes sense to do those first, and keep a lot of space for the rest of the signal traces. It also may be easier to keep some of the subsystems near each other on the PCB. Also dont be afraid to route through the bottom of the board, helps magnitudes when doing a trace all the way across the board. Had to redo my PCB many times due to problems with the trace, and I am not even sure if i was able to get it with full trace widths in the end. Design the PCB with forward thinking, don't just make sure everything fits. Also, figure out how we will mount our PCB to the device
 
+## 9/15
+
+![device sketch](2026-09-15_device_sketch.png)
+
+Clamp on for not moving around and want it to feel less annoying than a phone in the pocket. Should have a standalone battery. Only need a crappy DAC since should only be powering some crappy earbuds, no fancy high impedance headphones.
+
+First meeting with TA, availible same time every wednesday. Start coming in early to plan and have help verify parts before sourcing.
+
