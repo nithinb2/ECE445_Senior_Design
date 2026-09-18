@@ -42,3 +42,14 @@ First meeting with TA, availible same time every wednesday. Start coming in earl
 
 Figure out soldering sooner than later. Absolutely no directions for the soldering assignment. Spend multiple hours individually welding until one of the students was wondering why i didnt do the stamp of the soldering paste. Was manually welding the entire time. Before we do our PCB, make sure to figure out which ones should be done first, as for example the pins we had on the side of the PCB ended up melting because we had to re-solder our USB-C and other stuff multiple times, and ended up melting the plastic enclosures. Also should maybe verify each part before we put it on to make sure that we don't solder on a bad part.
 
+## 9/18
+
+Double check every part number. We were given a ferrite bead instead of a capacitor and spent hours trying to figure out what our problem was. TRUST NO ONE!!!!! But seriously verify everything.
+
+![soldering assignment board front](2026-09-18_soldering_board_front.jpg)
+![soldering assignment board back](2026-09-18_soldering_board_back.jpg)
+
+Was super annoying to solder. This one barely had traces under, maybe we route more under to make it easier. Funnily enough you can see the capacitor where the ferrite bead should be on the board.
+
+Also the STM32 chip didn't work? IDK if its defective but a lot of people had same problem, could be problem with the software we are using
+
