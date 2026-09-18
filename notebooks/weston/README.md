@@ -38,3 +38,7 @@ Clamp on for not moving around and want it to feel less annoying than a phone in
 
 First meeting with TA, availible same time every wednesday. Start coming in early to plan and have help verify parts before sourcing.
 
+## 9/17
+
+Figure out soldering sooner than later. Absolutely no directions for the soldering assignment. Spend multiple hours individually welding until one of the students was wondering why i didnt do the stamp of the soldering paste. Was manually welding the entire time. Before we do our PCB, make sure to figure out which ones should be done first, as for example the pins we had on the side of the PCB ended up melting because we had to re-solder our USB-C and other stuff multiple times, and ended up melting the plastic enclosures. Also should maybe verify each part before we put it on to make sure that we don't solder on a bad part.
+
