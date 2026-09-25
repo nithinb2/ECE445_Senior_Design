@@ -57,3 +57,7 @@ Also the STM32 chip didn't work? IDK if its defective but a lot of people had sa
 
 Did a meeting with groupmates to see if we need to go to the machine shop. We all agreed to the fact that first of all, we don't need something made of metal for this enclosure, as plastic will keep the device as light as possible. Also, we decided that doing a 3d printed enclosure would help with rapid prototyping of our device. So we didn't end up doing a machine shop meetup.
 
+## 9/25
+
+I ended up doing the most soldering out of our group, so I think I will take care of the hardware side of things, while Alan and Nithin focus on the software stuff and some of the PCB high level design stuff.
+
