@@ -61,3 +61,11 @@ Did a meeting with groupmates to see if we need to go to the machine shop. We al
 
 I ended up doing the most soldering out of our group, so I think I will take care of the hardware side of things, while Alan and Nithin focus on the software stuff and some of the PCB high level design stuff.
 
+## 9/28
+
+Went through the parts list from our proposal to see if we could actually build the thing from it. The E-Shop form has an STM32F401RBT6 for free so going with that instead of buying another chip, and we can get 3 of em in case we mess one up.
+
+The lab drawers have most of the resistors, caps, buttons and headers, but none of the main chips. So the DAC (PCM5102A), headphone amp, charger (MCP73831), SD socket and headphone jack come from DigiKey. All in stock today. 
+
+Trying to get as many parts free as possible, not sure if we get points for having ours cheaper 
+
