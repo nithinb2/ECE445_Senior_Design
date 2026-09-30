@@ -69,3 +69,16 @@ The lab drawers have most of the resistors, caps, buttons and headers, but none 
 
 Trying to get as many parts free as possible, not sure if we get points for having ours cheaper 
 
+## 9/29
+
+Went to the PCB review session, got some good tips especially on batteries. Originally was thinking of using some off the counter batteries to maybe get some "hot-swappable" points but it may be easier to do some cylinder batteries. Could do a battery with the power protection and everything else built in, but I would like to have a  working battery percentage meter, so while it may be harder to implement, I do think for us it will be worth it in the long run, as it will give us some complexity.
+
+Also went back and forth on how to turn it on and off, since I don't want it shutting off mid run:
+- slide switch: 1 part, no code, only moves if something pushes it sideways
+- hold a button, might needs 2 diodes, a pin holding the power on, and firmware, and a waistband could still squeeze it
+- push on/push off button from the lab drawers: free but it sticks out, easy to push while running
+
+Going with the slide switch.
+
+The OLED hooks straight to the microcontroller with 4 wires and the pullups are already on the module so no extra parts.
+
