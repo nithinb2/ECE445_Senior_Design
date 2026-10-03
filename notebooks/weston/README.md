@@ -82,3 +82,11 @@ Going with the slide switch.
 
 The OLED hooks straight to the microcontroller with 4 wires and the pullups are already on the module so no extra parts.
 
+## 10/2
+
+Design doc due tonight. Went through 11 versions of it today. Also made the device mockup for it.
+
+![device mockup](2026-10-02_device_mockup.png)
+
+Mockup for the design doc. Songs get analyzed on the laptop, go onto the SD card, and the device clips on.
+
