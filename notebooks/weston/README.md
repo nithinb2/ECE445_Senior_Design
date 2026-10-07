@@ -90,3 +90,7 @@ Design doc due tonight. Went through 11 versions of it today. Also made the devi
 
 Mockup for the design doc. Songs get analyzed on the laptop, go onto the SD card, and the device clips on.
 
+## 10/6
+
+Started the schematic in KiCad. Doing it like the CAD assignment, one box per subsystem with global labels between them instead of wires running everywhere. Most of the footprints we need are already in KiCad, but making sure the footprints line up with whats online.
+
