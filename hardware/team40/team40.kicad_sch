@@ -12,7 +12,6 @@
 		(comment 1 "Cadence-Matched Music Player")
 	)
 	(lib_symbols)
-
 	(sheet
 		(at 139.7 76.2)
 		(size 40.64 25.4)
