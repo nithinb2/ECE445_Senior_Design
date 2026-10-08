@@ -94,3 +94,9 @@ Mockup for the design doc. Songs get analyzed on the laptop, go onto the SD card
 
 Started the schematic in KiCad. Doing it like the CAD assignment, one box per subsystem with global labels between them instead of wires running everywhere. Most of the footprints we need are already in KiCad, but making sure the footprints line up with whats online.
 
+## 10/7
+
+Design review. TA gave us idea protected LiPo with a buck boost converter. Makes sense since the LiPo goes from 4.2V down to 3.0V, so it's above 3.3V when full and below it when low, and a buck boost holds 3.3V the whole way. The protection being built into the cell also means less for us to get wrong.
+
+Screwing pcb thru the enclosure may work well, only 4 screws to hold whole thing together, but not sure for enclosure whether or not to do a printed clip or just screw it on. 
+
