@@ -1,0 +1,15 @@
+(kicad_sch
+	(version 20250114)
+	(generator "eeschema")
+	(generator_version "9.0")
+	(uuid "4c759d26-29c0-4607-96e8-6170a7c7a150")
+	(paper "A4")
+	(title_block
+		(title "Power")
+		(date "2026-10-07")
+		(rev "1")
+		(company "ECE 445 Team 40")
+		(comment 1 "Cadence-Matched Music Player")
+	)
+	(lib_symbols)
+)

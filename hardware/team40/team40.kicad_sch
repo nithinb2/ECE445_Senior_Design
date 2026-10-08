@@ -1,0 +1,274 @@
+(kicad_sch
+	(version 20250114)
+	(generator "eeschema")
+	(generator_version "9.0")
+	(uuid "1ea5e627-f63c-49c9-9e98-b3d96e024a5b")
+	(paper "A3")
+	(title_block
+		(title "Cadence-Matched Music Player")
+		(date "2026-10-07")
+		(rev "1")
+		(company "ECE 445 Team 40")
+		(comment 1 "Cadence-Matched Music Player")
+	)
+	(lib_symbols)
+
+	(sheet
+		(at 139.7 76.2)
+		(size 40.64 25.4)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0.0000)
+		)
+		(uuid "31febdfe-0290-4fac-a56a-ef816a6dac1d")
+		(property "Sheetname" "Power"
+			(at 139.7 75.4884 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "power.kicad_sch"
+			(at 139.7 102.1884 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "team40"
+				(path "/1ea5e627-f63c-49c9-9e98-b3d96e024a5b"
+					(page "3")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 63.5 76.2)
+		(size 40.64 25.4)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0.0000)
+		)
+		(uuid "79356cc3-7c25-4d9b-946e-3fcf7a02444f")
+		(property "Sheetname" "MCU"
+			(at 63.5 75.4884 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "mcu.kicad_sch"
+			(at 63.5 102.1884 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "team40"
+				(path "/1ea5e627-f63c-49c9-9e98-b3d96e024a5b"
+					(page "2")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 215.9 139.7)
+		(size 40.64 25.4)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0.0000)
+		)
+		(uuid "ae59f2a0-b6a4-4f04-81d8-1115afb65c99")
+		(property "Sheetname" "UI"
+			(at 215.9 138.9884 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "ui.kicad_sch"
+			(at 215.9 165.6884 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "team40"
+				(path "/1ea5e627-f63c-49c9-9e98-b3d96e024a5b"
+					(page "7")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 215.9 76.2)
+		(size 40.64 25.4)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0.0000)
+		)
+		(uuid "c186ce11-65c1-4c5e-a8a4-092b981228ad")
+		(property "Sheetname" "Motion"
+			(at 215.9 75.4884 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "motion.kicad_sch"
+			(at 215.9 102.1884 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "team40"
+				(path "/1ea5e627-f63c-49c9-9e98-b3d96e024a5b"
+					(page "4")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 139.7 139.7)
+		(size 40.64 25.4)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0.0000)
+		)
+		(uuid "deed547d-decd-479f-84dc-60484cd75fdf")
+		(property "Sheetname" "Audio"
+			(at 139.7 138.9884 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "audio.kicad_sch"
+			(at 139.7 165.6884 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "team40"
+				(path "/1ea5e627-f63c-49c9-9e98-b3d96e024a5b"
+					(page "6")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 63.5 139.7)
+		(size 40.64 25.4)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0.0000)
+		)
+		(uuid "efece3dc-a115-4503-935a-af2d0196eae9")
+		(property "Sheetname" "Storage"
+			(at 63.5 138.9884 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "storage.kicad_sch"
+			(at 63.5 165.6884 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "team40"
+				(path "/1ea5e627-f63c-49c9-9e98-b3d96e024a5b"
+					(page "5")
+				)
+			)
+		)
+	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+	(embedded_fonts no)
+)
