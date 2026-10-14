@@ -100,3 +100,28 @@ Design review. TA gave us idea protected LiPo with a buck boost converter. Makes
 
 Screwing pcb thru the enclosure may work well, only 4 screws to hold whole thing together, but not sure for enclosure whether or not to do a printed clip or just screw it on. 
 
+## 10/13
+
+Sorted the parts into what I can grab from self service, what goes on the E-Shop form, and what has to be a DigiKey order.
+
+
+using an Arduino Nano Every for now, cheapest options and couldnt find any stm dev boards in time
+
+doing the controls and the battery monitor, with the serial monitor as the "screen".
+
+Buttons when off read high and pressed read low
+
+rails had no power at first. The gold pads on the Nano  live but the breadboard holes weren't, because the header pins weren't soldered. Soldered them. Wish they put that on the instructions
+presses only registered half the time and holds lasted way too long. I had the buttons wired wrong. Rewired, now all 5 work.
+just added hold to repeat for the target cadence: +1 on the press, then after 0.5s it goes 12 per second until I let go. Range is 140 to 190 like specs say. Volume is 0 to 15.
+
+for battery monitor: bench supply acting as the battery, two 100k resistors and a cap, middle point into A0. Should read half, so 4.2V in = 2.1V at A0.
+
+got about 1.2V at first. forgot Nano was unplugged, the A0 pin drags the divider down when the chip has no power.
+with the Nano powered it reads  1.95V. close enough, the rest is a calibration number in the code (1.054, set by matching the serial monitor to the DMM at 3.70V)
+
+percent rn is a straight line from 3.30V to 4.20V. At 3.7V it says 44%, which looked wrong but that's what the line gives: (3.7 - 3.3) / (4.2 - 3.3) = 44%. A LiPo doesn't drain in a straight line so this should be a curve later. Leaving it for now.
+
+shuts down at 3.30V like the design doc says (yay!)
+
+
