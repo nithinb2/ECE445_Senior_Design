@@ -10,6 +10,23 @@ ECE 445 Team 40: a portable, waist-clipped music player that matches song tempo 
 | `docs/course/` | ECE 445 PCB checklist and PCBway Gerber check guide (FA25) |
 | `firmware/team40/team40.ioc` | STM32CubeMX project (pin assignments and peripheral config) |
 | `hardware/stm32f401rb_pinout.png` | MCU pinout from CubeMX |
+| `hardware/team40/` | KiCad 9 project: schematic (`team40.kicad_sch` + 6 sheets) and PCB (`team40.kicad_pcb`) |
+| `hardware/team40/lib/` | Project symbols (`team40.kicad_sym`) and footprints (`team40.pretty`) for the ICM-42688-P, TPS63020 and EXLA1V0402 inductor |
+| `hardware/team40/gerbers/` | Gerber and drill files plotted from the PCB |
+| `hardware/team40/team40_gerbers.zip` | Same files zipped for the PCB order |
+
+## PCB
+
+| | |
+|---|---|
+| Size | 60 × 80 mm, 2 layers, 1.6 mm, 4 × M3 mounting holes |
+| Rules | 0.2 mm signal / 0.5 mm power traces, 0.18 mm clearance, 0.3 mm min drill |
+| Ground | GND pour on both layers |
+| Edges | USB-C and microSD on the bottom, 3.5 mm jack on the top, power switch and battery connector on the left |
+| Front | OLED module on a 1×4 socket above the MCU, D-pad below it, SWD/UART/BOOT0 headers top left |
+| Checks | DRC: 0 errors, 0 unconnected; schematic parity: 0 issues |
+
+The sheets are MCU (2), Power (3), Motion (4), Storage (5), Audio (6) and UI (7). Reference designators follow the sheet number (e.g. R3xx is on the Power sheet).
 
 ## MCU pinout: STM32F401RBT6 (LQFP64)
 
