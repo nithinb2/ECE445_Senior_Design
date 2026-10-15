@@ -125,3 +125,508 @@ percent rn is a straight line from 3.30V to 4.20V. At 3.7V it says 44%, which lo
 shuts down at 3.30V like the design doc says (yay!)
 
 
+## 10/14
+
+cleaned up the demo sketch for readability. used claude code to help jelp write some of the breadboard demo code because lord knows im learning arduino just for this. All is to spec, will  rewrite anyway for when we swap to the STM
+
+```cpp
+// Team 40 breadboard demo, Nano Every instead of STM32
+// covers the controls, the battery monitor, and a stand-in for the DAC + filter
+// no screen yet, so the Serial Monitor (115200) is the display
+
+
+// pins
+// buttons short their pin to GND when pressed, 12k pull-ups to 5V hold them high otherwise
+const uint8_t buttonPins[5] = {2, 3, 4, 5, 6};
+enum { playButton, upButton, downButton, leftButton, rightButton };
+const char* const buttonNames[5] = {"Play", "Up", "Down", "Left", "Right"};
+
+const uint8_t ledPin = 9; // 330 ohm, ~8 mA
+const uint8_t batteryPin = A0; // middle of the divider
+// audio comes out the A4 header pin, through the RC filter, then to the earbuds
+
+
+// battery
+const float dividerRatio = 2.0; // 100k/100k halves it, so 4.2 V full is 2.1 V at the pin
+const float adcRefVoltage = 2.5; // chip's internal ref, USB 5V sags and drifts
+
+// board read 3.51 V when the DMM read 3.70 V
+// scale by the difference so it matches the meter
+const float voltageDividerVal = 1.05413105; // 3.70 / 3.51
+
+const float shutdownVoltage = 3.30; // design doc cutoff, protects the LiPo
+const float restoreVoltage = 3.50; // gap so noise at 3.30 doesn't flicker it on/off
+const float fullVoltage = 4.20; // full LiPo
+
+
+// limits
+// ranges from the design doc
+const int minStepsPerMinute = 140;
+const int maxStepsPerMinute = 190;
+const int maxVolume = 15; // 16 levels, 0-15
+
+const unsigned long modeHoldMs = 2000; // hold Play 2 s to switch mode
+
+// tapping 140 -> 190 is 50 taps, so holding speeds it up
+const unsigned long fastStepDelayMs = 500; // hold Left/Right this long...
+const int fastStepsPerSecond = 12; // ...then step this fast
+
+// buttons bounce for a few ms, only trust 4 matching reads in a row
+const unsigned long buttonSampleMs = 5;
+const uint8_t debounceSamples = 4; // 4 x 5 ms = 20 ms
+
+const unsigned long ledFlashUs = 60000; // 60 ms flash per beat, easy to see
+
+
+// audio
+// no DAC chip on this board, so PWM + an RC filter stands in for the PCM5102A + its output filter
+// PWM runs at 62.5 kHz (way above hearing), the filter smooths it into the actual sound
+const unsigned long sampleRate = 16000; // samples per second, plenty for a beep
+const unsigned int beepHz = 880; // metronome tick pitch
+const unsigned int testToneHz = 1000; // design doc's 1 kHz test tone for the 150 mV check
+const uint16_t beepSamples = 1024; // 64 ms per tick at 16 kHz, power of 2 keeps the fade math cheap
+
+int8_t sineTable[256]; // one cycle of a sine, filled in setup
+volatile uint16_t phase = 0; // where we are in the sine
+volatile uint16_t phaseStep = 0; // how far to move each sample, sets the pitch
+volatile uint8_t audioLevel = 0; // 0-127, from the volume setting
+volatile uint16_t beepSamplesLeft = 0;
+volatile bool isTestToneOn = false;
+
+
+// placeholder songs, the real ones come from the BPM csv on the SD card
+struct Song {
+  const char* name;
+  int bpm;
+};
+
+const Song songList[] = {
+  {"Track 1", 150},
+  {"Track 2", 160},
+  {"Track 3", 170},
+  {"Track 4", 175},
+  {"Track 5", 185},
+};
+const int songCount = sizeof(songList) / sizeof(songList[0]);
+
+
+// state
+bool isTargetMode = true; // false = Follow
+bool isPlaying = false;
+bool isShutDown = false;
+
+int targetStepsPerMinute = 170;
+int volume = 8;
+int currentSong = 0;
+float batteryVoltage = 0;
+
+// per-button tracking for debounce and holds
+bool buttonIsDown[5];
+bool lastReading[5];
+uint8_t sameReadingCount[5];
+unsigned long pressedAt[5];
+long fastStepsDone[5];
+bool modeSwitched = false; // so letting go of Play after a mode switch doesn't also pause
+
+unsigned long lastButtonCheck = 0;
+unsigned long lastBatteryCheck = 0;
+unsigned long lastBeatTime = 0;
+
+
+// runs 16000 times a second, makes the next audio sample
+ISR(TCB2_INT_vect) {
+  TCB2.INTFLAGS = TCB_CAPT_bm; // clear it or it fires again right away
+
+  phase += phaseStep;
+  int8_t wave = sineTable[phase >> 8];
+
+  uint8_t level = 0;
+  if (isTestToneOn) {
+    level = audioLevel; // steady tone
+  } else if (beepSamplesLeft > 0) {
+    // fade out over the tick so it doesn't click
+    level = ((uint16_t)audioLevel * (beepSamplesLeft >> 2)) >> 8;
+    beepSamplesLeft--;
+  }
+
+  // centered at 128 (half duty), the sine swings it up and down
+  uint8_t duty = 128 + ((wave * level) >> 7);
+  TCB0.CCMP = ((uint16_t)duty << 8) | 0xFF; // high byte = duty, low byte = period (255)
+}
+
+
+void setupAudio() {
+  for (int i = 0; i < 256; i++) {
+    sineTable[i] = (int8_t)(127 * sin(2 * PI * i / 256.0));
+  }
+
+  // TCB0 makes the PWM, moved off D6 (Right button) onto PA2, which is the A4 header pin
+  PORTMUX.TCBROUTEA &= ~PORTMUX_TCB0_bm;
+  PORTA.DIRSET = PIN2_bm;
+  TCB0.CCMP = 0x80FF; // start at 50%, silent
+  TCB0.CTRLB = TCB_CNTMODE_PWM8_gc | TCB_CCMPEN_bm;
+  TCB0.CTRLA = TCB_CLKSEL_CLKDIV1_gc | TCB_ENABLE_bm; // 16 MHz / 256 = 62.5 kHz
+
+  // TCB2 is the sample clock (tone() uses TCB1 and millis uses TCB3, so this one's free)
+  TCB2.CCMP = F_CPU / sampleRate - 1;
+  TCB2.CTRLB = TCB_CNTMODE_INT_gc;
+  TCB2.INTCTRL = TCB_CAPT_bm;
+  TCB2.CTRLA = TCB_CLKSEL_CLKDIV1_gc | TCB_ENABLE_bm;
+}
+
+
+void setPitch(unsigned int hz) {
+  uint16_t step = (uint32_t)hz * 65536UL / sampleRate;
+  noInterrupts(); // 16-bit value the ISR reads, don't let it see half an update
+  phaseStep = step;
+  interrupts();
+}
+
+
+void startBeep() {
+  if (isTestToneOn) {
+    return; // test tone owns the speaker
+  }
+  setPitch(beepHz);
+  noInterrupts();
+  beepSamplesLeft = beepSamples;
+  interrupts();
+}
+
+
+// volume 0-15 -> 0-127 for the sample math
+void updateAudioLevel() {
+  audioLevel = (uint8_t)(volume * 127 / maxVolume);
+}
+
+
+// Target mode: LED shows the pace you set
+// Follow mode: no IMU yet, so it shows the song's BPM
+int currentLedBpm() {
+  if (isTargetMode) {
+    return targetStepsPerMinute;
+  }
+  return songList[currentSong].bpm;
+}
+
+
+// straight line, 3.30 V = 0% to 4.20 V = 100%
+// real LiPo curve isn't linear, fine for the demo
+int batteryPercent() {
+  float fraction = (batteryVoltage - shutdownVoltage) / (fullVoltage - shutdownVoltage);
+  return constrain((int)(fraction * 100), 0, 100);
+}
+
+
+// one line with everything on it, stands in for the OLED
+void printStatus(const char* reason) {
+  Serial.print(F("["));
+  Serial.print(reason);
+  Serial.print(F("] "));
+
+  Serial.print(isTargetMode ? F("TARGET") : F("FOLLOW"));
+  Serial.print(isPlaying ? F(" | playing") : F(" | paused "));
+
+  Serial.print(F(" | target "));
+  Serial.print(targetStepsPerMinute);
+  Serial.print(F(" steps/min"));
+
+  Serial.print(F(" | vol "));
+  Serial.print(volume);
+  Serial.print(F("/15"));
+
+  Serial.print(F(" | "));
+  Serial.print(songList[currentSong].name);
+  Serial.print(F(" ("));
+  Serial.print(songList[currentSong].bpm);
+  Serial.print(F(" BPM)"));
+
+  Serial.print(F(" | LED "));
+  Serial.print(currentLedBpm());
+  Serial.print(F(" BPM"));
+
+  if (isTestToneOn) {
+    Serial.print(F(" | TEST TONE"));
+  }
+  Serial.println();
+}
+
+
+// button layout from design doc section 1.2
+void buttonPressed(int button) {
+  pressedAt[button] = millis();
+  fastStepsDone[button] = 0;
+
+  // Play waits, tap vs hold isn't known until release or 2 s
+  if (button == playButton) {
+    modeSwitched = false;
+    return;
+  }
+
+  // battery's dead, ignore everything
+  if (isShutDown) {
+    return;
+  }
+
+  switch (button) {
+    case upButton:
+      volume = constrain(volume + 1, 0, maxVolume);
+      updateAudioLevel();
+      break;
+
+    case downButton:
+      volume = constrain(volume - 1, 0, maxVolume);
+      updateAudioLevel();
+      break;
+
+    case rightButton:
+      if (isTargetMode) {
+        targetStepsPerMinute = constrain(targetStepsPerMinute + 1, minStepsPerMinute, maxStepsPerMinute);
+      } else {
+        currentSong = (currentSong + 1) % songCount; // next song, wraps
+      }
+      break;
+
+    case leftButton:
+      if (isTargetMode) {
+        targetStepsPerMinute = constrain(targetStepsPerMinute - 1, minStepsPerMinute, maxStepsPerMinute);
+      } else {
+        currentSong = (currentSong + songCount - 1) % songCount; // previous song, wraps
+      }
+      break;
+  }
+
+  printStatus(buttonNames[button]);
+}
+
+
+void buttonReleased(int button) {
+  // full line once after a fast hold, it only printed short ones while stepping
+  if (fastStepsDone[button] > 0) {
+    printStatus("Hold done");
+    return;
+  }
+
+  // only a short tap on Play does anything on release
+  if (button != playButton || modeSwitched || isShutDown) {
+    return;
+  }
+
+  isPlaying = !isPlaying;
+  lastBeatTime = micros(); // restart the beat so the first flash isn't random
+  if (isPlaying) {
+    startBeep(); // first tick right away
+  }
+  printStatus(isPlaying ? "Play" : "Pause");
+}
+
+
+// holding Left/Right in Target mode, 12 steps a second after 0.5 s
+// counts how many steps are owed since the hold started instead of timing each one,
+// so it stays 12/s even if printing slows the loop down
+void fastStepWhileHeld(int button, unsigned long now) {
+  if (!buttonIsDown[button] || !isTargetMode || isShutDown) {
+    return;
+  }
+
+  unsigned long heldFor = now - pressedAt[button];
+  if (heldFor < fastStepDelayMs) {
+    return;
+  }
+
+  long stepsDue = 1 + (long)(heldFor - fastStepDelayMs) * fastStepsPerSecond / 1000;
+
+  while (fastStepsDone[button] < stepsDue) {
+    fastStepsDone[button]++;
+
+    int before = targetStepsPerMinute;
+    int direction = (button == rightButton) ? 1 : -1;
+    targetStepsPerMinute = constrain(targetStepsPerMinute + direction, minStepsPerMinute, maxStepsPerMinute);
+
+    // short line here, the full one was too long and lagged the monitor
+    if (targetStepsPerMinute != before) {
+      Serial.print(F("target "));
+      Serial.print(targetStepsPerMinute);
+      Serial.println(F(" steps/min"));
+    }
+  }
+}
+
+
+// reads the pin register directly
+// digitalRead() also switches off any PWM on that pin's timer, and D6 shares TCB0 with the audio
+bool pinIsLow(uint8_t pin) {
+  return !(digitalPinToPortStruct(pin)->IN & digitalPinToBitMask(pin));
+}
+
+
+// runs every 5 ms
+void checkButtons() {
+  unsigned long now = millis();
+
+  for (int button = 0; button < 5; button++) {
+    bool reading = pinIsLow(buttonPins[button]); // LOW = pressed
+
+    // reading changed, start counting over
+    if (reading != lastReading[button]) {
+      lastReading[button] = reading;
+      sameReadingCount[button] = 1;
+    } else if (sameReadingCount[button] < debounceSamples) {
+      sameReadingCount[button]++;
+    }
+
+    // 4 matching reads = real press/release, not bounce
+    if (sameReadingCount[button] >= debounceSamples && reading != buttonIsDown[button]) {
+      buttonIsDown[button] = reading;
+
+      if (reading) {
+        buttonPressed(button);
+      } else {
+        buttonReleased(button);
+      }
+    }
+  }
+
+  fastStepWhileHeld(leftButton, now);
+  fastStepWhileHeld(rightButton, now);
+
+  // switch the moment Play hits 2 s, don't make them let go first
+  bool playHeldLongEnough = buttonIsDown[playButton] && now - pressedAt[playButton] >= modeHoldMs;
+  if (playHeldLongEnough && !modeSwitched && !isShutDown) {
+    modeSwitched = true;
+    isTargetMode = !isTargetMode;
+    printStatus("Play held 2 s -> mode");
+  }
+}
+
+
+// type t in the Serial Monitor to toggle a steady 1 kHz tone (for the scope / 150 mV check)
+void checkSerialCommands() {
+  if (!Serial.available()) {
+    return;
+  }
+
+  char command = Serial.read();
+  if (command != 't' || isShutDown) {
+    return;
+  }
+
+  isTestToneOn = !isTestToneOn;
+  if (isTestToneOn) {
+    setPitch(testToneHz);
+  }
+  printStatus(isTestToneOn ? "Test tone on" : "Test tone off");
+}
+
+
+float readBatteryVoltage() {
+  // average 16 reads to smooth out ADC noise
+  long total = 0;
+  for (int i = 0; i < 16; i++) {
+    total += analogRead(batteryPin);
+  }
+
+  float pinVoltage = total / 16.0 / 1024.0 * adcRefVoltage; // 10-bit ADC -> volts at the pin
+  return pinVoltage * dividerRatio * voltageDividerVal; // undo the divider, then calibrate
+}
+
+
+// once a second, print the battery and shut down / come back if needed
+void checkBattery() {
+  batteryVoltage = readBatteryVoltage();
+
+  Serial.print(F("Battery: "));
+  Serial.print(batteryVoltage, 2);
+  Serial.print(F(" V  "));
+  Serial.print(batteryPercent());
+  Serial.println(F("%"));
+
+  if (!isShutDown && batteryVoltage <= shutdownVoltage) {
+    isShutDown = true;
+    isPlaying = false;
+    isTestToneOn = false; // no sound when it's "off"
+
+    Serial.print(F("*** LOW BATTERY at "));
+    Serial.print(batteryVoltage, 2);
+    Serial.println(F(" V -> SHUTDOWN, buttons disabled ***"));
+  } else if (isShutDown && batteryVoltage >= restoreVoltage) {
+    isShutDown = false;
+
+    Serial.println(F("*** Battery recovered -> back ON ***"));
+    printStatus("Power on");
+  }
+}
+
+
+// flash the LED and tick the speaker once per beat while playing
+void updateMetronome() {
+  if (!isPlaying || isShutDown) {
+    digitalWrite(ledPin, LOW);
+    return;
+  }
+
+  // micros, whole ms would round the tempo (170 BPM would really be 170.5)
+  unsigned long beatLength = 60000000UL / currentLedBpm();
+  unsigned long now = micros();
+
+  // add one beat instead of setting it to now, otherwise small delays pile up and it drifts
+  if (now - lastBeatTime >= beatLength) {
+    lastBeatTime += beatLength;
+    startBeep();
+  }
+
+  bool ledOn = now - lastBeatTime < ledFlashUs;
+  digitalWrite(ledPin, ledOn ? HIGH : LOW);
+}
+
+
+void setup() {
+  Serial.begin(115200);
+
+  // external pull-ups do the work, so plain INPUT
+  for (int button = 0; button < 5; button++) {
+    pinMode(buttonPins[button], INPUT);
+  }
+  pinMode(ledPin, OUTPUT);
+
+  analogReference(INTERNAL2V5);
+  analogRead(batteryPin); // first read after switching the ref is junk, toss it
+
+  setupAudio();
+  updateAudioLevel();
+
+  Serial.println(F("Team 40 demo. Play: tap = play/pause, hold 2 s = mode. Up/Down = volume 0-15."));
+  Serial.println(F("Left/Right = target steps/min in Target mode (hold to go fast), song in Follow mode."));
+  Serial.println(F("Type t + Enter for a steady 1 kHz test tone."));
+
+  checkBattery();
+  printStatus("Start");
+}
+
+
+void loop() {
+  unsigned long now = millis();
+
+  // buttons every 5 ms
+  if (now - lastButtonCheck >= buttonSampleMs) {
+    lastButtonCheck = now;
+    checkButtons();
+  }
+
+  // battery once a second
+  if (now - lastBatteryCheck >= 1000) {
+    lastBatteryCheck = now;
+    checkBattery();
+  }
+
+  checkSerialCommands();
+  updateMetronome();
+}
+```
+
+
+
+
+for later, we need the divider instead of the battery straight into the pin: the ADC can only read up to its reference (2.5V internal on the Nano), and the battery is 3.0 to 4.2V. reading it at half and doubling is the only way i can think to fix it, unless some maniac wants to wants to divide by a fraction (we use whole numbers in this family)
+
+
