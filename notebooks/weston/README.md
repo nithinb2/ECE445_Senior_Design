@@ -630,3 +630,9 @@ void loop() {
 for later, we need the divider instead of the battery straight into the pin: the ADC can only read up to its reference (2.5V internal on the Nano), and the battery is 3.0 to 4.2V. reading it at half and doubling is the only way i can think to fix it, unless some maniac wants to wants to divide by a fraction (we use whole numbers in this family)
 
 
+## 10/15
+
+Alan routed the PCB, just took a look to make sure everything holds up, and theoretically works (i swear in ECE everything works in theory but never in practice, so please work)
+
+Alan hit buzzer beater PCB submission. Was gonna do a later round but TA's at breadboard demo said if we dont order before the fourth one we are essentially fucked, ill take their word for it.
+
