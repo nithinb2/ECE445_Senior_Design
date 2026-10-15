@@ -24,7 +24,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_LGA:LGA-14_3x2.5mm_P0.5mm_LayoutBorder3x4y"
+		(property "Footprint" "team40:TDK_ICM-42688-P_LGA-14_3x2.5mm_P0.5mm"
 			(at 0 -16.51 0)
 			(effects
 				(font
@@ -356,7 +356,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "team40:Texas_DSJ0014A_VSON-14-1EP_3x4mm_P0.5mm_EP1.58x2.85mm"
 			(at 0 -13.97 0)
 			(effects
 				(font

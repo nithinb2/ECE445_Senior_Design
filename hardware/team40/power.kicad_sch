@@ -2874,7 +2874,7 @@
 					(justify left)
 				)
 			)
-			(property "Footprint" ""
+			(property "Footprint" "team40:Texas_DSJ0014A_VSON-14-1EP_3x4mm_P0.5mm_EP1.58x2.85mm"
 				(at 0 -13.97 0)
 				(effects
 					(font
@@ -7314,7 +7314,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Inductor_SMD:L_Coilcraft_XAL4020-XXX"
+		(property "Footprint" "team40:L_Eaton_EXLA1V0402_4.4x4.4mm"
 			(at 350.52 63.5 0)
 			(effects
 				(font
@@ -7341,7 +7341,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "XFL4020-152ME"
+		(property "MPN" "EXLA1V0402-1R5-R"
 			(at 350.52 63.5 0)
 			(effects
 				(font
@@ -9833,7 +9833,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "team40:Texas_DSJ0014A_VSON-14-1EP_3x4mm_P0.5mm_EP1.58x2.85mm"
 			(at 350.52 88.9 0)
 			(effects
 				(font
