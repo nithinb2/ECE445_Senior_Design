@@ -636,3 +636,9 @@ Alan routed the PCB, just took a look to make sure everything holds up, and theo
 
 Alan hit buzzer beater PCB submission. Was gonna do a later round but TA's at breadboard demo said if we dont order before the fourth one we are essentially fucked, ill take their word for it.
 
+## 10/27
+
+Got notification for spotify running mode lol, even two different modes: One that tracks speed and adjusts, and one that wants you to maintain a tempo. Guess it supports the fact that we have an idea that a company like spotify would want to implement. Now it just means our main selling point is an alternative to it where you can not only use the mode without a device, but actually be able to own the songs that you load onto there.
+
+![spotify running mode](2026-10-27_spotify_running_mode.jpg)
+
