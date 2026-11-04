@@ -9,6 +9,7 @@ ECE 445 Team 40: a portable, waist-clipped music player that matches song tempo 
 | `docs/Design_Document_40.pdf` | Team design document |
 | `docs/course/` | ECE 445 PCB checklist and PCBway Gerber check guide (FA25) |
 | `firmware/team40/team40.ioc` | STM32CubeMX project (pin assignments and peripheral config) |
+| `tools/music_prep/` | PC script: converts songs to WAV, detects BPM, writes `INDEX.CSV` for the SD card; WSOLA prototype |
 | `hardware/stm32f401rb_pinout.png` | MCU pinout from CubeMX |
 | `hardware/team40/` | KiCad 9 project: schematic (`team40.kicad_sch` + 6 sheets) and PCB (`team40.kicad_pcb`) |
 | `hardware/team40/lib/` | Project symbols (`team40.kicad_sym`) and footprints (`team40.pretty`) for the ICM-42688-P, TPS63020 and EXLA1V0402 inductor |

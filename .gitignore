@@ -9,3 +9,8 @@ _autosave-*
 # STM32CubeIDE / CubeMX build output
 Debug/
 Release/
+
+# Python
+__pycache__/
+.pytest_cache/
+*.pyc
