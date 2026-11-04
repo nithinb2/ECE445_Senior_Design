@@ -642,3 +642,32 @@ Got notification for spotify running mode lol, even two different modes: One tha
 
 ![spotify running mode](2026-10-27_spotify_running_mode.jpg)
 
+## 11/3
+
+Trying to get audio going for the progress demo since the PCBs aren't here yet. Found some stm dev boards all 5 of the stm32 are partially or fully broken. 
+
+The 5V on most of them are fine (except 1 or 2) but the 3.3V, which is the main reason id swap all of my stuff this week, to get the audio working just isnt working so theres no reason to swap for now, just wait for our PCB to get in.
+
+Readings i got while debugging
+
+| what | reading |
+|---|---|
+| ST-Link target voltage | 0.00V, then 0.11V after jumpering PWR to U5V |
+| 5V pin | 4.924V |
+| 3V3 pin | 21.4mV |
+| 3V3 to GND, unpowered | about 8 ohms |
+| IDD jumper off, right pin to GND | 44 ohms |
+| IDD jumper off, left pin to GND | 10 ohms |
+| 3V3 pin powered, IDD jumper off | 0.12V |
+
+IDK why there even in the supply closet if theyre broken, maybe its because they know I love debugging and wasting time!
+
+
+
+Gave up on it and did audio on the Arduino breadboard instead. The Nano has no DAC so a fast PWM pin stands in for it, with an RC filter after
+
+
+
+Cutoff is 1 / (2 pi x 1k x 0.1uF) which is abt 1.59kHz. Ran scope on on pre&post filter The sine on ch2 looks jagged, that's the PWM getting through since it's only one RC stage. Didn't try a real audio file, because the nano every sucks and its not worth for now. Audio probably low quality because of how low res the output is anyway
+
+
