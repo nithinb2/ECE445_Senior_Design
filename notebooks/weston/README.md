@@ -671,3 +671,14 @@ Gave up on it and did audio on the Arduino breadboard instead. The Nano has no D
 Cutoff is 1 / (2 pi x 1k x 0.1uF) which is abt 1.59kHz. Ran scope on on pre&post filter The sine on ch2 looks jagged, that's the PWM getting through since it's only one RC stage. Didn't try a real audio file, because the nano every sucks and its not worth for now. Audio probably low quality because of how low res the output is anyway
 
 
+## 11/4
+
+Boards arrived today. 
+Individual progress report also due tonight, writing that it and abt to turn it in.
+
+Changed some stuff since the design review that went in the report: E-Shop didn't have the 560k and 3.3k resistors so those are now 464k/82k and 3.16k.
+
+Planning some board  bard tests for next week, not tring to hit a buzzer beater for this project
+
+Got our progress demo done too, they are very worried we dont have PCB stuff yet but ours literally arrived this morning lmao. Gonna have to lock in
+
