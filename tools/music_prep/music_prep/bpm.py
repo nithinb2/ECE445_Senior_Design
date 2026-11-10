@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 
 import numpy as np
-from scipy import signal
 
 ANALYSIS_SR = 11025
 N_FFT = 512
@@ -23,12 +22,9 @@ class TempoResult:
 
 def onset_envelope(samples: np.ndarray, sr: int) -> tuple[np.ndarray, float]:
     """Spectral-flux onset strength. Returns (envelope, frames per second)."""
-    if sr != ANALYSIS_SR:
-        g = np.gcd(sr, ANALYSIS_SR)
-        samples = signal.resample_poly(samples, ANALYSIS_SR // g, sr // g)
-    _, _, spec = signal.stft(samples, fs=ANALYSIS_SR, nperseg=N_FFT, noverlap=N_FFT - HOP,
-                             boundary=None, padded=False)
-    mag = np.log1p(100.0 * np.abs(spec))
+    samples = _resample(np.asarray(samples, dtype=np.float32), sr)
+    spec = _stft_mag(samples)
+    mag = np.log1p(100.0 * spec)
     flux = np.maximum(0.0, np.diff(mag, axis=1)).sum(axis=0)
 
     fps = ANALYSIS_SR / HOP
@@ -36,6 +32,25 @@ def onset_envelope(samples: np.ndarray, sr: int) -> tuple[np.ndarray, float]:
     flux = np.maximum(0.0, flux - np.convolve(flux, np.ones(win) / win, mode="same"))
     peak = flux.max()
     return (flux / peak if peak > 0 else flux), fps
+
+
+def _resample(x: np.ndarray, sr: int) -> np.ndarray:
+    if sr == ANALYSIS_SR:
+        return x
+    if sr % ANALYSIS_SR == 0:
+        f = sr // ANALYSIS_SR
+        return x[: len(x) // f * f].reshape(-1, f).mean(axis=1)
+    t = np.arange(int(len(x) * ANALYSIS_SR / sr)) * (sr / ANALYSIS_SR)
+    return np.interp(t, np.arange(len(x)), x).astype(np.float32)
+
+
+def _stft_mag(x: np.ndarray) -> np.ndarray:
+    """|STFT| with a periodic Hann window, one column per frame."""
+    n_frames = 1 + (len(x) - N_FFT) // HOP if len(x) >= N_FFT else 0
+    win = 0.5 - 0.5 * np.cos(2 * np.pi * np.arange(N_FFT) / N_FFT)
+    idx = np.arange(N_FFT)[None, :] + HOP * np.arange(n_frames)[:, None]
+    frames = x[idx] * win
+    return (np.abs(np.fft.rfft(frames, axis=1)) / win.sum()).T
 
 
 def _autocorr(env: np.ndarray) -> np.ndarray:

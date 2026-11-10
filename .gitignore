@@ -14,3 +14,9 @@ Release/
 __pycache__/
 .pytest_cache/
 *.pyc
+
+# Firmware host tests
+firmware/team40/test/test_main
+firmware/team40/test/test_main.exe
+firmware/team40/test/*.wav
+tools/music_prep/demo/out/

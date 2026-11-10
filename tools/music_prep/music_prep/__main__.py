@@ -2,9 +2,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from scipy.io import wavfile
-
-from .audio import AUDIO_EXTS, convert_to_device_wav, load_mono, save_wav
+from .audio import AUDIO_EXTS, convert_to_device_wav, load_mono, load_wav, save_wav
 from .bpm import estimate_tempo
 from .index import Track, track_filename, write_index
 from .wsola import time_stretch
@@ -43,8 +41,7 @@ def cmd_analyze(args) -> int:
 
 
 def cmd_stretch(args) -> int:
-    sr, data = wavfile.read(args.input)
-    x = data.astype("float32") / 32768.0
+    x, sr = load_wav(Path(args.input))
     save_wav(Path(args.output), time_stretch(x, args.ratio), sr)
     return 0
 
