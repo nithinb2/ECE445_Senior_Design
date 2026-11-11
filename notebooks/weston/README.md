@@ -682,3 +682,8 @@ Planning some board  bard tests for next week, not tring to hit a buzzer beater 
 
 Got our progress demo done too, they are very worried we dont have PCB stuff yet but ours literally arrived this morning lmao. Gonna have to lock in
 
+## 11/11
+
+Started the mock presentation slides (since having 3 people solder is like having 2 backseat drivers). And plus getting ahead stuff always helps. 
+
+
