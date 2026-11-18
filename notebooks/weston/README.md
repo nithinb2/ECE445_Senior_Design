@@ -687,3 +687,18 @@ Got our progress demo done too, they are very worried we dont have PCB stuff yet
 Started the mock presentation slides (since having 3 people solder is like having 2 backseat drivers). And plus getting ahead stuff always helps. 
 
 
+## 11/17
+
+Finished soldering the board, all parts are on.
+
+Swapped 2.2k resistors for 2k resistors, doesnt matter as if you use same for left and right the audio stays balanced. Although we do lose some volume, but hey our project never said it had to be a certain amount of loud, if anything it said it couldnt be too loud bc of the safety guidelines.
+Comparison 2.2k: 0.067 gain, 140mV RMS max & 2k: 0.061 gain, 127mV RMS max
+
+Both are under the 150mV limit. 
+
+STM32 has two dots on it. Pin 1 is the one at the lower left when the text reads right side up. On the board that corner points toward J701 and J201.
+
+look for bridges under the microscope, then continuity with no power, then a current limited bench supply and NOT the battery. Do not want to fry this chip. No two stm2 pins next to each other are supposed to be connected (except for like 64 and 1), so any beep between neighbors is a bridge, and try to fix it. Other group said flux pens might be useful for it.
+
+
+
