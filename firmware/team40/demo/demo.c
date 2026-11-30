@@ -1,7 +1,7 @@
 /* Follow-mode demo on a PC: the firmware's own music/player/WSOLA code plays a song through the
    laptop speakers, and the arrow keys stand in for the runner's cadence.
 
-   demo                      the sample song in tools/music_prep/demo
+   demo                      the sample songs in tools/music_prep/demo/songs
    demo song.wav 128         any 44.1 kHz 16-bit stereo WAV and its BPM
    demo <folder>             a folder made by music_prep prep (INDEX.CSV + TRKnnn.WAV)
    demo --render             no sound card: scripted run written to demo_out.wav */
@@ -23,8 +23,7 @@
 #define SR       44100
 #define HALF     PLAYER_HALF_FRAMES
 #define HALF_MS  (1000.0 * HALF / SR)
-#define DEFAULT_SONG "../../../tools/music_prep/demo/vibe_ace.wav"
-#define DEFAULT_BPM  130.0f
+#define DEFAULT_SONGS "../../../tools/music_prep/demo/songs"
 
 /* ---- the bits of HAL and FatFs that player.c and music.c use ---- */
 
@@ -134,7 +133,7 @@ static void status(void)
     for (int i = 0; i < music_index()->count; i++)
         reachable |= track_fit(&music_index()->tracks[i], cadence, &fit);
     if (m && music_state() != MUSIC_STOPPED)
-        printf("\r  cadence %5.1f spm  |  %-18.18s %5.1f BPM  stretch x%.3f  ->  music %5.1f BPM  (off by %+.1f)  %s",
+        printf("\r  cadence %5.1f spm  |  %-19.19s %5.1f BPM  stretch x%.3f  ->  music %5.1f BPM  (off by %+.1f)  %s",
                cadence, name, m->track->bpm * m->multiplier, m->ratio, tempo, tempo - cadence,
                reachable ? "              " : "no song can stretch that far");
     else
@@ -144,8 +143,8 @@ static void status(void)
 
 static bool load(int argc, char **argv, float *start)
 {
-    const char *song = DEFAULT_SONG;
-    float bpm = DEFAULT_BPM;
+    const char *song = DEFAULT_SONGS;
+    float bpm = 0.0f;
     int a = 1;
     if (a < argc && !strcmp(argv[a], "--render")) a++;
     if (a < argc) {
@@ -179,8 +178,15 @@ static bool load(int argc, char **argv, float *start)
         printf("can't load music from %s: %s\n", song, music_error() ? music_error() : "?");
         return false;
     }
-    const track_t *t = &music_index()->tracks[0];
-    *start = t->bpm >= 100.0f ? t->bpm : 2.0f * t->bpm;
+    const track_index_t *idx = music_index();
+    const track_t *t = &idx->tracks[0];
+    float lo = 1e9f, hi = 0.0f;
+    for (int i = 0; i < idx->count; i++) {
+        float b = idx->tracks[i].bpm >= 100.0f ? idx->tracks[i].bpm : 2.0f * idx->tracks[i].bpm;
+        if (b < lo) lo = b;
+        if (b > hi) hi = b;
+    }
+    *start = idx->count > 1 ? 160.0f : lo;
     music_set_volume(15);
     music_set_mode(MODE_FOLLOW);
     music_set_cadence(*start, true);
@@ -189,9 +195,9 @@ static bool load(int argc, char **argv, float *start)
         printf("can't play %s (needs 44.1 kHz 16-bit stereo WAV)\n", t->file);
         return false;
     }
-    printf("%d song(s). Each can follow a cadence within 10%% of its tempo", music_index()->count);
-    if (music_index()->count == 1) printf(": %.0f-%.0f spm", 0.9f * *start, 1.1f * *start);
-    printf(".\nThe music moves toward a new cadence at up to %.0f BPM per second, like on the device.\n", MUSIC_SLEW_SPM_S);
+    printf("%d song(s), %.0f-%.0f BPM. Each can stretch 10%%, so together they follow %.0f-%.0f spm.\n", idx->count, lo,
+           hi, 0.9f * lo, 1.1f * hi);
+    printf("The music moves toward a new cadence at up to %.0f BPM per second, like on the device.\n", MUSIC_SLEW_SPM_S);
     return true;
 }
 

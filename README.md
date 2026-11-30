@@ -103,7 +103,7 @@ If the OLED glitches, set `OLED_I2C_HZ` in `oled.h` to 100000. For an SH1106-bas
 
 ```
 cd firmware/team40/test
-gcc @build.rsp
+gcc '@build.rsp'
 ./test_main
 ./test_main --wav
 ```
@@ -116,11 +116,11 @@ Plays a song through the laptop speakers using the firmware's own playback code 
 
 ```
 cd firmware/team40/demo
-gcc @build.rsp
+gcc '@build.rsp'
 ./demo
 ```
 
-UP/DOWN change the cadence by 1 spm, RIGHT/LEFT by 5, N skips the song, SPACE pauses, Q quits. The status line shows the cadence, the song's tempo, the stretch ratio and the tempo the music is playing at. By default it plays the sample song (130 BPM, so it follows 117–143 spm). `./demo song.wav 128` plays any 44.1 kHz 16-bit stereo WAV at its BPM, and `./demo <folder>` plays a folder made by `music_prep prep`, switching songs when the stretch runs out. `./demo --render` writes a scripted run to `demo_out.wav` instead of playing live.
+UP/DOWN change the cadence by 1 spm, RIGHT/LEFT by 5, N skips to the next song, SPACE pauses, Q quits. The status line shows the cadence, the song's tempo, the stretch ratio and the tempo the music is playing at. It plays the six 30-second clips in `tools/music_prep/demo/songs` (130–190 BPM, so together they follow 117–209 spm; credits in `CREDITS.txt`). `./demo song.wav 128` plays one WAV at its BPM, `./demo <folder>` plays a folder made by `music_prep prep`, and `./demo --render` writes a scripted run to `demo_out.wav` instead of playing live.
 
 ## Music prep
 
