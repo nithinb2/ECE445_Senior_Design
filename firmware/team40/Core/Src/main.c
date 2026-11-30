@@ -22,6 +22,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "app.h"
 #include "bringup.h"
 
 /* USER CODE END Includes */
@@ -120,7 +121,11 @@ int main(void)
   MX_USB_OTG_FS_PCD_Init();
   MX_FATFS_Init();
   /* USER CODE BEGIN 2 */
+#if FW_BRINGUP
   bringup_run();
+#else
+  app_init();
+#endif
 
   /* USER CODE END 2 */
 
@@ -131,7 +136,11 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+#if FW_BRINGUP
     bringup_task();
+#else
+    app_task();
+#endif
   }
   /* USER CODE END 3 */
 }

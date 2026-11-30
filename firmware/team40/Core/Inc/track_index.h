@@ -7,6 +7,7 @@
 
 #define TRACK_MAX         64
 #define TRACK_NAME_LEN    13
+#define TRACK_TITLE_LEN   24
 #define TRACK_INDEX_FILE  "INDEX.CSV"
 
 typedef struct {
@@ -15,6 +16,7 @@ typedef struct {
     float confidence;
     float first_beat_s;
     float duration_s;
+    char  title[TRACK_TITLE_LEN];   /* truncated, empty when the CSV has none */
 } track_t;
 
 typedef struct {

@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "test.h"
 #include "track_index.h"
 #include "track_select.h"
 #include "wav.h"
@@ -10,11 +11,7 @@
 
 #define SR 44100
 
-static int failures;
-
-#define CHECK(cond, ...) do { \
-    if (!(cond)) { failures++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } \
-} while (0)
+int failures;
 
 static uint32_t rng = 1;
 static float noise(void)
@@ -149,6 +146,13 @@ static void test_index(void)
     CHECK(fabsf(idx.tracks[0].bpm - 85.5f) < 1e-3f, "bpm %f", idx.tracks[0].bpm);
     CHECK(fabsf(idx.tracks[1].duration_s - 180.0f) < 1e-3f, "duration %f", idx.tracks[1].duration_s);
     CHECK(fabsf(idx.tracks[2].first_beat_s - 0.031f) < 1e-4f, "first beat %f", idx.tracks[2].first_beat_s);
+    CHECK(strcmp(idx.tracks[0].title, "slow") == 0, "title '%s'", idx.tracks[0].title);
+    CHECK(strcmp(idx.tracks[1].title, "Song, with comma") == 0, "quoted title '%s'", idx.tracks[1].title);
+    CHECK(strcmp(idx.tracks[2].title, "last") == 0, "title '%s'", idx.tracks[2].title);
+
+    const char quoted[] = "TRK009.WAV,100,1,0,60,\"Say \"\"Hi\"\" to a very long title that keeps going\"\n";
+    track_index_parse(&idx, quoted, sizeof(quoted) - 1);
+    CHECK(idx.count == 1 && strcmp(idx.tracks[0].title, "Say \"Hi\" to a very long") == 0, "escaped title '%s'", idx.tracks[0].title);
 }
 
 static void add(track_index_t *idx, const char *file, float bpm)
@@ -221,6 +225,16 @@ int main(int argc, char **argv)
     test_select();
     test_wav();
     test_wsola(save);
+    printf("-- IMU, buttons, effects, battery, screen\n");
+    test_imu();
+    test_input();
+    test_fx();
+    test_ui(save);
+    printf("-- cadence detection\n");
+    test_cadence();
+    test_imu_sim();
+    printf("-- playback simulation\n");
+    test_music(save);
     printf(failures ? "%d FAILED\n" : "all passed\n", failures);
     return failures != 0;
 }

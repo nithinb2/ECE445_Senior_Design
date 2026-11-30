@@ -20,7 +20,24 @@ static bool file_open;
 static bool mounted;
 static uint32_t data_left;
 static volatile uint8_t half_free;
+static volatile uint32_t underruns;
 static player_state_t state = PLAYER_STOPPED;
+static uint32_t data_total;
+static audio_fx_t fx;
+static player_load_t load;
+
+#if defined(DWT)
+static void cycles_init(void)
+{
+    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+    DWT->CYCCNT = 0;
+    DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+}
+static inline uint32_t cycles(void) { return DWT->CYCCNT; }
+#else
+static void cycles_init(void) {}
+static inline uint32_t cycles(void) { return 0; }
+#endif
 
 static void mute(bool on)
 {
@@ -47,26 +64,40 @@ static bool feed(void)
 
 static void fill_half(int16_t *dst)
 {
+    uint32_t c0 = cycles();
     for (int h = 0; h < PLAYER_HALF_FRAMES / WSOLA_HOP; h++) {
         int16_t *out = dst + h * WSOLA_HOP * WSOLA_CH;
         if (state == PLAYER_PLAYING && feed()) {
             wsola_process(&ws, out);
+            fx_process(&fx, out, WSOLA_HOP);
         } else {
             memset(out, 0, WSOLA_HOP * FRAME_BYTES);
             if (state == PLAYER_PLAYING) state = PLAYER_ENDED;
         }
     }
+    uint32_t dc = cycles() - c0;
+    load.fills++;
+    load.busy_cycles += dc;
+    if (dc > load.max_cycles) load.max_cycles = dc;
 }
 
 bool player_init(void)
 {
     mute(true);
     wsola_init(&ws);
-    mounted = f_mount(&SDFatFS, SDPath, 1) == FR_OK;
+    fx_init(&fx, 44100.0f);
+    cycles_init();
+    player_mount();
 
     memset(dma_buf, 0, sizeof(dma_buf));
     if (HAL_I2S_Transmit_DMA(&hi2s2, (uint16_t *)dma_buf, DMA_SAMPLES) != HAL_OK)
         return false;
+    return mounted;
+}
+
+bool player_mount(void)
+{
+    mounted = f_mount(&SDFatFS, SDPath, 1) == FR_OK;
     return mounted;
 }
 
@@ -87,8 +118,9 @@ bool player_play(const char *name)
         return false;
     }
 
-    data_left = info.data_bytes;
+    data_left = data_total = info.data_bytes;
     wsola_reset(&ws);
+    fx_reset(&fx);
     state = PLAYER_PLAYING;
     mute(false);
     return true;
@@ -125,23 +157,68 @@ player_state_t player_state(void)
     return state;
 }
 
-void player_task(void)
+bool player_mounted(void)
 {
-    __disable_irq();
-    uint8_t f = half_free;
-    half_free = 0;
-    __enable_irq();
-
-    if (f & 1) fill_half(dma_buf);
-    if (f & 2) fill_half(dma_buf + DMA_SAMPLES / 2);
+    return mounted;
 }
 
+audio_fx_t *player_fx(void)
+{
+    return &fx;
+}
+
+float player_position_s(void)
+{
+    return (float)(data_total - data_left) / (44100.0f * FRAME_BYTES);
+}
+
+float player_duration_s(void)
+{
+    return (float)data_total / (44100.0f * FRAME_BYTES);
+}
+
+uint32_t player_underruns(void)
+{
+    return underruns;
+}
+
+const player_load_t *player_load(void)
+{
+    return &load;
+}
+
+void player_reset_stats(void)
+{
+    underruns = 0;
+    memset(&load, 0, sizeof(load));
+}
+
+static void done(uint8_t bit)
+{
+    __disable_irq();
+    half_free &= (uint8_t)~bit;
+    __enable_irq();
+}
+
+/* A half's flag is cleared only once it is refilled, so the DMA callbacks can see a late refill. */
+void player_task(void)
+{
+    uint8_t f = half_free;
+    if (f & 1) { fill_half(dma_buf); done(1); }
+    if (f & 2) { fill_half(dma_buf + DMA_SAMPLES / 2); done(2); }
+}
+
+/* A half that is still waiting for data when the DMA comes back around to it is an underrun. */
 void HAL_I2S_TxHalfCpltCallback(I2S_HandleTypeDef *hi2s)
 {
-    if (hi2s == &hi2s2) half_free |= 1;
+    if (hi2s != &hi2s2) return;
+    if (half_free & 2) underruns++;
+    half_free |= 1;
 }
 
 void HAL_I2S_TxCpltCallback(I2S_HandleTypeDef *hi2s)
 {
-    if (hi2s == &hi2s2) half_free |= 2;
+    if (hi2s != &hi2s2) return;
+    if (half_free & 1) underruns++;
+    half_free |= 2;
 }

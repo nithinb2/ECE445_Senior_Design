@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "main.h"
+#include "console.h"
 #include "fatfs.h"
 #include "player.h"
 #include "track_index.h"
@@ -14,7 +15,6 @@ extern ADC_HandleTypeDef hadc1;
 extern I2C_HandleTypeDef hi2c1;
 extern I2S_HandleTypeDef hi2s2;
 extern SPI_HandleTypeDef hspi1;
-extern UART_HandleTypeDef huart2;
 
 #define OLED_ADDR      0x3C
 #define IMU_WHO_AM_I   0x75
@@ -30,13 +30,6 @@ static int cur_track;
 static float ratio = 1.0f;
 static uint8_t buf[4096] __attribute__((aligned(4)));
 static int16_t tone[TONE_FRAMES * 2];
-
-int __io_putchar(int ch)
-{
-    uint8_t c = (uint8_t)ch;
-    HAL_UART_Transmit(&huart2, &c, 1, 10);
-    return ch;
-}
 
 static void report(const char *name, bool ok, const char *detail)
 {
@@ -255,7 +248,7 @@ static void start_track(void)
 
 void bringup_run(void)
 {
-    setvbuf(stdout, NULL, _IONBF, 0);
+    console_init();
     HAL_GPIO_WritePin(IMU_CS_GPIO_Port, IMU_CS_Pin, GPIO_PIN_SET);
     HAL_GPIO_WritePin(LED_GPIO_Port, LED_Pin, GPIO_PIN_SET);
     printf("\r\n==== Team 40 bring-up ====\r\n");

@@ -9,8 +9,8 @@ ECE 445 Team 40: a portable, waist-clipped music player that matches song tempo 
 | `docs/Design_Document_40.pdf` | Team design document |
 | `docs/course/` | ECE 445 PCB checklist and PCBway Gerber check guide (FA25) |
 | `firmware/team40/team40.ioc` | STM32CubeMX project (pin assignments and peripheral config) |
-| `firmware/team40/Core/` | Firmware modules: WSOLA time stretch, WAV/SD playback, track index and selection |
-| `firmware/team40/test/` | PC tests for the firmware modules (gcc) |
+| `firmware/team40/Core/` | Firmware: IMU cadence detection, track selection, WSOLA time stretch, SD playback, effects, OLED/buttons UI, UART commands |
+| `firmware/team40/test/` | PC tests and simulations for the firmware (gcc) |
 | `tools/music_prep/` | PC script: converts songs to WAV, detects BPM, writes `INDEX.CSV` for the SD card |
 | `hardware/stm32f401rb_pinout.png` | MCU pinout from CubeMX |
 | `hardware/team40/` | KiCad 9 project: schematic (`team40.kicad_sch` + 6 sheets) and PCB (`team40.kicad_pcb`) |
@@ -35,44 +35,39 @@ The sheets are MCU (2), Power (3), Motion (4), Storage (5), Audio (6) and UI (7)
 
 ## Firmware
 
-STM32CubeIDE project from `firmware/team40/team40.ioc`. The playback modules are already in `Core/`; CubeMX keeps them when it generates the rest.
+STM32CubeIDE project from `firmware/team40/team40.ioc`. Everything below lives in `Core/` and survives CubeMX code generation.
 
 | File | Job |
 |---|---|
+| `app.c` | Main loop: audio refill first, IMU every 20 ms, cadence and battery every 250 ms, screen at 2 Hz |
+| `bringup.c` | Board bring-up checks printed over UART, plus a playback test |
+| `imu.c`, `imu_fifo.c` | ICM-42688-P on SPI1: ±16 g, 200 Hz, FIFO stream, overflow/clip/lost-sensor detection, measured sample rate |
+| `cadence.c` | Gravity low-pass, projection, 0.7–5 Hz band-pass, 4 s autocorrelation (running range first, then walking), parabolic peak refined with the 2- and 3-step peaks |
+| `music.c` | Follow and Target modes, track choice, stretch ratio, track switching, next/previous |
+| `player.c` | Streams a WAV from the SD card through WSOLA and effects into I2S2 DMA; underrun counter |
 | `wsola.c` | Fixed-point WSOLA tempo change, 0.90–1.10, pitch unchanged |
-| `wav.c` | WAV header parsing (plays 44.1 kHz 16-bit stereo) |
-| `track_index.c` | Reads `INDEX.CSV` from the SD card |
-| `track_select.c` | Picks the track closest to cadence (also half/double time) within ±10% stretch |
-| `player.c` | Streams a WAV from the SD card through WSOLA into I2S2 DMA, controls DAC_XSMT / AMP_EN |
-| `bringup.c` | Board bring-up checks printed over UART, plus a playback test with button tempo control |
-| `music.c` | Ties cadence to track choice, stretch ratio and track switching |
+| `audio_fx.c` | 16-step volume (3 dB steps) and the Target-mode low-pass |
+| `track_index.c`, `track_select.c`, `wav.c` | `INDEX.CSV`, track matching (also half/double time) within ±10%, WAV headers |
+| `buttons.c` | 5 ms sampling in SysTick, 4-sample debounce, 2 s hold, auto-repeat |
+| `oled.c`, `gfx.c`, `font.c`, `ui.c` | SSD1306 driver that sends only changed 32-byte chunks, drawing, screen layout |
+| `power.c` | Battery voltage and %, shutdown at 3.30 V |
+| `console.c`, `control.c` | Interrupt-driven UART, commands and status log |
 
-### CubeMX setup
+### Running it
 
-Do this once in the `.ioc`, then generate code:
+`Core/Inc/app.h` picks what runs: `#define FW_BRINGUP 1` runs the bring-up checks (start here on a new board), `0` runs the player. main.c already calls the right one.
 
-1. I2S2 → DMA Settings → add SPI2_TX: DMA1 Stream 4, Circular, Half Word, priority High.
-2. SDIO → DMA Settings → add SDIO_RX and SDIO_TX. NVIC → enable SDIO global interrupt.
-3. Middleware → FATFS → SD Card. Platform Settings → Detect_SDIO = PA8 (SD_DETECT). Long file names can stay off.
-4. Project Manager → Minimum Stack Size 0x1000.
+Controls on the player:
 
-If `f_mount` fails on the first try, raise SDIO → Clock divider (e.g. 4) and retry.
+| Button | Follow mode | Target mode |
+|---|---|---|
+| PLAY | Play / pause. Hold 2 s: switch mode | same |
+| UP / DOWN | Volume (0–15) | Volume |
+| RIGHT / LEFT | Next / previous track | Target cadence ±1 (140–190), hold to repeat |
 
-### main.c
+In Follow mode the tempo follows the runner, moving at most 4 BPM per second, and switches tracks when the stretch would leave 0.90–1.10. In Target mode the music holds the target tempo; more than 3 spm off target starts muffling the music with a low-pass filter that is strongest at 15 spm off, and it clears again as the runner gets back on pace.
 
-```c
-/* USER CODE BEGIN Includes */
-#include "music.h"
-
-/* USER CODE BEGIN 2 */
-music_init();
-music_set_cadence(170.0f);   /* fixed until step detection is in */
-
-/* USER CODE BEGIN 3 (inside while (1)) */
-music_task();
-```
-
-`music_set_cadence()` takes steps per minute; call it from the IMU step detector once that exists.
+The screen shows the mode, battery, cadence (big), playback tempo and stretch, song title with progress, play state and volume.
 
 ### Bring-up test
 
@@ -80,16 +75,40 @@ music_task();
 
 Wire a 3.3 V USB-UART adapter to J203 (adapter RX to board TX/PA2, adapter TX to board RX/PA3, GND to GND, leave its VCC unconnected) and open the COM port at 115200 in PuTTY, Tera Term, or the STM32CubeIDE terminal.
 
+If `f_mount` fails, raise SDIO → Clock divider in CubeMX (e.g. 4) and try again.
+
+### UART commands (player)
+
+Same port. Type `help` for the list.
+
+| Command | Does |
+|---|---|
+| `stat` | One status line: cadence, track, track BPM, multiplier, ratio, playback tempo, error vs cadence, low-pass cutoff, volume, underruns, switches, longest refill time, battery |
+| `log 250` | Status line every 250 ms (`log 0` stops) |
+| `cad 170` / `cad off` | Simulated cadence instead of the IMU |
+| `mode follow` / `mode target`, `target 175`, `vol 8` | Settings |
+| `play`, `pause`, `next`, `prev` | Playback |
+| `imu` | Sample count, measured rate, overflow/clip/comm counters, cadence detector status |
+| `reset` | Clear underrun, switch and load counters |
+
+The design document's verification steps map onto these: `cad 150` / `170` / `190` with `log` for the ±1 BPM check, `cad 160` then `cad 175` for the 10 s convergence, a `cad` sweep 140→190 watching `ratio` and `trk`, and `und=` after 10 minutes of playback for dropouts. Faults (clipped samples, FIFO overflow, lost sensor) print as they happen.
+
+### Timing
+
+The audio has 23.2 ms to refill each DMA half. Estimated on the Cortex-M4 (instruction counts at 1.5 cycles each): WSOLA plus effects 7.7 ms per half, cadence estimate 4.7 ms, screen redraw 0.8 ms, each OLED chunk 0.8 ms at 400 kHz. `wsola.c`, `audio_fx.c`, `cadence.c` and `gfx.c` force `-O2` with a pragma so the Debug build keeps up too. `fill_ms=` in the status line is the measured worst refill.
+
+If the OLED glitches, set `OLED_I2C_HZ` in `oled.h` to 100000. For an SH1106-based module set `OLED_COL_OFFSET` to 2.
+
 ### PC tests
 
 ```
 cd firmware/team40/test
-gcc -std=c11 -Wall -O2 -I../Core/Inc -o test_main test_main.c ../Core/Src/wsola.c ../Core/Src/wav.c ../Core/Src/track_index.c ../Core/Src/track_select.c -lm
+gcc @build.rsp
 ./test_main
 ./test_main --wav
 ```
 
-Needs gcc (WSL or MSYS2 on Windows). `--wav` also writes a 120 BPM drum loop and its stretched versions so they can be listened to or checked with `python -m music_prep analyze`.
+Needs gcc (WinLibs, MSYS2 or WSL on Windows). Covers INDEX.CSV parsing, track matching, WAV headers, WSOLA tempo, IMU FIFO parsing, button debounce, volume and low-pass, battery curve, screen layouts, cadence detection on simulated running and walking (accuracy, 6 s settling, faults), the IMU driver against a simulated sensor on SPI, and a playback simulation that runs the design document's tempo checks through the UART commands. `--wav` also writes the stretched drum loops, the simulated output `sim_output.wav`, and the screens as `.pbm` images.
 
 ## Music prep
 

@@ -3,11 +3,26 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* One CSV field; handles "quoted, fields" with "" for a quote. */
 static const char *next_field(const char *p, const char *end, char *dst, size_t dst_len)
 {
     size_t n = 0;
-    while (p < end && *p != ',') {
-        if (n + 1 < dst_len) dst[n++] = *p;
+    bool quoted = p < end && *p == '"';
+    if (quoted) p++;
+    while (p < end) {
+        char ch = *p;
+        if (quoted && ch == '"') {
+            if (p + 1 < end && p[1] == '"') {
+                p++;
+            } else {
+                quoted = false;
+                p++;
+                continue;
+            }
+        } else if (!quoted && ch == ',') {
+            break;
+        }
+        if (n + 1 < dst_len) dst[n++] = ch;
         p++;
     }
     dst[n] = '\0';
@@ -38,6 +53,7 @@ bool track_index_add_line(track_index_t *idx, const char *line, size_t len)
         if (stop == field) return false;   /* also rejects the header line */
     }
     if (t->bpm <= 0.0f) return false;
+    next_field(p, end, t->title, sizeof(t->title));
     idx->count++;
     return true;
 }

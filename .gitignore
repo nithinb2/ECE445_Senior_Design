@@ -19,4 +19,5 @@ __pycache__/
 firmware/team40/test/test_main
 firmware/team40/test/test_main.exe
 firmware/team40/test/*.wav
+firmware/team40/test/*.pbm
 tools/music_prep/demo/out/

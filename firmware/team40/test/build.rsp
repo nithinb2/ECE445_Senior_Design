@@ -1,0 +1,7 @@
+-std=c11 -Wall -O2 -Ishim -I../Core/Inc -o test_main
+test_main.c test_cadence.c test_imu_sim.c test_ui.c test_music.c
+../Core/Src/wsola.c ../Core/Src/wav.c ../Core/Src/track_index.c ../Core/Src/track_select.c
+../Core/Src/cadence.c ../Core/Src/imu_fifo.c ../Core/Src/imu.c ../Core/Src/buttons.c ../Core/Src/audio_fx.c
+../Core/Src/power.c ../Core/Src/gfx.c ../Core/Src/font.c ../Core/Src/ui.c ../Core/Src/player.c
+../Core/Src/music.c ../Core/Src/control.c
+-lm

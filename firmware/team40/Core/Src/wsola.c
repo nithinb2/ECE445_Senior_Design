@@ -1,14 +1,23 @@
+/* Runs every 11.6 ms on the board: keep it optimized even in a -O0 Debug build. */
+#pragma GCC optimize("O2")
+
 #include "wsola.h"
 
 #include <math.h>
 #include <string.h>
+#if defined(__ARM_FEATURE_DSP)
+#include <arm_acle.h>
+#endif
 
 #define REF_D   (WSOLA_FRAME / WSOLA_DECIM)
 #define REG_D   ((2 * WSOLA_TOL + WSOLA_FRAME) / WSOLA_DECIM + 1)
+#define FINE_N  (WSOLA_FRAME + 2 * (WSOLA_DECIM - 1))
 
 static int16_t win[WSOLA_FRAME];
 static int16_t ref_d[REF_D];
 static int16_t reg_d[REG_D];
+static int16_t ref_m[WSOLA_FRAME];      /* full-rate mono for the fine search */
+static int16_t reg_m[FINE_N];
 
 static inline int16_t sat16(int32_t x)
 {
@@ -23,19 +32,40 @@ static inline int32_t mono(const wsola_t *w, uint32_t abs_idx)
     return ((int32_t)s[0] + s[1]) >> 1;
 }
 
+/* Decimated mono scaled to 12 bits so 256-term correlations fit in 32 bits. */
 static int16_t mono_decim(const wsola_t *w, uint32_t abs_idx)
 {
     int32_t sum = 0;
     for (int i = 0; i < WSOLA_DECIM; i++)
         sum += mono(w, abs_idx + i);
-    return (int16_t)(sum / WSOLA_DECIM);
+    return (int16_t)(sum / (WSOLA_DECIM * 16));
 }
 
-static float match_score(int64_t corr, int64_t energy)
+static float match_score(float corr, float energy)
 {
-    if (corr <= 0) return -1.0f;
-    float c = (float)corr;
-    return c * c / ((float)energy + 1.0f);
+    if (corr <= 0.0f) return -1.0f;
+    return corr * corr / (energy + 1.0f);
+}
+
+/* n is a multiple of 4. On the Cortex-M4 two products per SMLAD instruction. */
+static int32_t dot16(const int16_t *a, const int16_t *b, int n)
+{
+    int32_t s = 0;
+#if defined(__ARM_FEATURE_DSP)
+    for (int k = 0; k < n; k += 4) {
+        int32_t a0, a1, b0, b1;
+        memcpy(&a0, a + k, 4);
+        memcpy(&a1, a + k + 2, 4);
+        memcpy(&b0, b + k, 4);
+        memcpy(&b1, b + k + 2, 4);
+        s = __smlad(a0, b0, s);
+        s = __smlad(a1, b1, s);
+    }
+#else
+    for (int k = 0; k < n; k++)
+        s += a[k] * b[k];
+#endif
+    return s;
 }
 
 void wsola_init(wsola_t *w)
@@ -54,7 +84,7 @@ void wsola_reset(wsola_t *w)
     w->ana_frac = 0;
     w->prev = 0;
     w->started = 0;
-    memset(w->ola, 0, sizeof(w->ola));
+    memset(w->tail, 0, sizeof(w->tail));
 }
 
 void wsola_set_ratio(wsola_t *w, float ratio)
@@ -113,7 +143,7 @@ static uint32_t find_segment(const wsola_t *w, uint32_t target)
     for (uint32_t j = 0; j < n_reg; j++)
         reg_d[j] = mono_decim(w, lo + j * WSOLA_DECIM);
 
-    int64_t energy = 0;
+    int32_t energy = 0;
     for (int k = 0; k < REF_D; k++)
         energy += (int32_t)reg_d[k] * reg_d[k];
 
@@ -121,28 +151,26 @@ static uint32_t find_segment(const wsola_t *w, uint32_t target)
     uint32_t best_c = 0;
     float best = -2.0f;
     for (uint32_t c = 0; c < n_off; c++) {
-        int64_t corr = 0;
-        for (int k = 0; k < REF_D; k++)
-            corr += (int32_t)ref_d[k] * reg_d[c + k];
-        float s = match_score(corr, energy);
+        float s = match_score((float)dot16(ref_d, &reg_d[c], REF_D), (float)energy);
         if (s > best) { best = s; best_c = c; }
         if (c + REF_D < n_reg)
             energy += (int32_t)reg_d[c + REF_D] * reg_d[c + REF_D] - (int32_t)reg_d[c] * reg_d[c];
     }
 
+    /* Refine around the coarse hit at full rate (mono scaled to 11 bits to keep the sums in 32 bits). */
     uint32_t coarse = lo + best_c * WSOLA_DECIM;
     uint32_t p0 = coarse > lo + (WSOLA_DECIM - 1) ? coarse - (WSOLA_DECIM - 1) : lo;
     uint32_t p1 = coarse + (WSOLA_DECIM - 1) < hi ? coarse + (WSOLA_DECIM - 1) : hi;
+    for (int i = 0; i < WSOLA_FRAME; i++)
+        ref_m[i] = (int16_t)(mono(w, nat + i) >> 5);
+    for (uint32_t i = 0; i < p1 - p0 + WSOLA_FRAME; i++)
+        reg_m[i] = (int16_t)(mono(w, p0 + i) >> 5);
+
     uint32_t pos = coarse;
     best = -2.0f;
     for (uint32_t p = p0; p <= p1; p++) {
-        int64_t corr = 0, e = 0;
-        for (int i = 0; i < WSOLA_FRAME; i++) {
-            int32_t r = mono(w, p + i);
-            corr += r * mono(w, nat + i);
-            e += r * r;
-        }
-        float s = match_score(corr, e);
+        const int16_t *r = &reg_m[p - p0];
+        float s = match_score((float)dot16(ref_m, r, WSOLA_FRAME), (float)dot16(r, r, WSOLA_FRAME));
         if (s > best) { best = s; pos = p; }
     }
     return pos;
@@ -152,15 +180,14 @@ void wsola_process(wsola_t *w, int16_t *out)
 {
     uint32_t pos = w->started ? find_segment(w, w->ana_pos) : w->ana_pos;
 
+    /* 50% overlap-add with a periodic Hann window: the halves sum to unity gain. */
     const int16_t *src = &w->in[(pos - w->base) * WSOLA_CH];
-    for (int i = 0; i < WSOLA_FRAME; i++)
-        for (int ch = 0; ch < WSOLA_CH; ch++)
-            w->ola[i * WSOLA_CH + ch] += (int32_t)src[i * WSOLA_CH + ch] * win[i];
-
-    for (int i = 0; i < WSOLA_HOP * WSOLA_CH; i++)
-        out[i] = sat16(w->ola[i] >> 15);
-    memmove(w->ola, &w->ola[WSOLA_HOP * WSOLA_CH], (WSOLA_FRAME - WSOLA_HOP) * WSOLA_CH * sizeof(int32_t));
-    memset(&w->ola[(WSOLA_FRAME - WSOLA_HOP) * WSOLA_CH], 0, WSOLA_HOP * WSOLA_CH * sizeof(int32_t));
+    for (int i = 0; i < WSOLA_HOP; i++)
+        for (int ch = 0; ch < WSOLA_CH; ch++) {
+            int k = i * WSOLA_CH + ch;
+            out[k] = sat16(w->tail[k] + (((int32_t)src[k] * win[i] + 16384) >> 15));
+            w->tail[k] = (int16_t)(((int32_t)src[WSOLA_HOP * WSOLA_CH + k] * win[WSOLA_HOP + i] + 16384) >> 15);
+        }
 
     w->prev = pos;
     w->started = 1;

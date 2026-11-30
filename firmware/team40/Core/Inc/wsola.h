@@ -23,7 +23,7 @@ typedef struct {
     uint32_t hop_q16;
     uint32_t prev;
     uint8_t  started;
-    int32_t  ola[WSOLA_FRAME * WSOLA_CH];
+    int16_t  tail[WSOLA_HOP * WSOLA_CH];   /* second half of the last windowed segment */
 } wsola_t;
 
 void     wsola_init(wsola_t *w);
