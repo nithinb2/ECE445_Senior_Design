@@ -59,7 +59,7 @@ FRESULT f_open(FIL *fp, const char *path, uint8_t mode)
         fp->size = (uint32_t)strlen(index_csv);
         return FR_OK;
     }
-    char full[600];
+    char full[700];
     snprintf(full, sizeof(full), "%s/%s", dir, path);
     for (int i = 0; i < 8; i++)
         if (!open_files[i]) {
@@ -107,7 +107,7 @@ FRESULT f_stat(const char *path, FILINFO *fno)
 {
     (void)fno;
     if (index_csv[0] && !strcmp(path, "INDEX.CSV")) return FR_OK;
-    char full[600];
+    char full[700];
     snprintf(full, sizeof(full), "%s/%s", dir, path);
     FILE *f = fopen(full, "rb");
     if (!f) return FR_NO_FILE;
