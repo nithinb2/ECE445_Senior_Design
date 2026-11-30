@@ -1,0 +1,4 @@
+-std=c11 -Wall -O2 -I../test/shim -I../Core/Inc -o demo
+demo.c ../Core/Src/music.c ../Core/Src/player.c ../Core/Src/wsola.c ../Core/Src/audio_fx.c
+../Core/Src/wav.c ../Core/Src/track_index.c ../Core/Src/track_select.c
+-lm -lwinmm

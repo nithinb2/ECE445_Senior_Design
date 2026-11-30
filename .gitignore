@@ -20,4 +20,7 @@ firmware/team40/test/test_main
 firmware/team40/test/test_main.exe
 firmware/team40/test/*.wav
 firmware/team40/test/*.pbm
+firmware/team40/demo/demo
+firmware/team40/demo/demo.exe
+firmware/team40/demo/*.wav
 tools/music_prep/demo/out/

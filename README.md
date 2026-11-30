@@ -110,6 +110,18 @@ gcc @build.rsp
 
 Needs gcc (WinLibs, MSYS2 or WSL on Windows). Covers INDEX.CSV parsing, track matching, WAV headers, WSOLA tempo, IMU FIFO parsing, button debounce, volume and low-pass, battery curve, screen layouts, cadence detection on simulated running and walking (accuracy, 6 s settling, faults), the IMU driver against a simulated sensor on SPI, and a playback simulation that runs the design document's tempo checks through the UART commands. `--wav` also writes the stretched drum loops, the simulated output `sim_output.wav`, and the screens as `.pbm` images.
 
+### Demo
+
+Plays a song through the laptop speakers using the firmware's own playback code (music, player, WSOLA), with the arrow keys standing in for the runner's cadence. Run in a VS Code terminal:
+
+```
+cd firmware/team40/demo
+gcc @build.rsp
+./demo
+```
+
+UP/DOWN change the cadence by 1 spm, RIGHT/LEFT by 5, N skips the song, SPACE pauses, Q quits. The status line shows the cadence, the song's tempo, the stretch ratio and the tempo the music is playing at. By default it plays the sample song (130 BPM, so it follows 117–143 spm). `./demo song.wav 128` plays any 44.1 kHz 16-bit stereo WAV at its BPM, and `./demo <folder>` plays a folder made by `music_prep prep`, switching songs when the stretch runs out. `./demo --render` writes a scripted run to `demo_out.wav` instead of playing live.
+
 ## Music prep
 
 `tools/music_prep` runs on a PC and prepares the SD card. Needs Python 3.10+ and [ffmpeg](https://ffmpeg.org/download.html) on your PATH.
