@@ -44,8 +44,8 @@ HAL_StatusTypeDef HAL_I2S_Transmit_DMA(I2S_HandleTypeDef *h, uint16_t *buf, uint
     return HAL_OK;
 }
 
-static char dir[512];
-static char index_csv[512];      /* made up when playing a single song */
+static char dir[600];
+static char index_csv[1400];      /* made up when playing a single song */
 static FILE *open_files[8];
 
 FRESULT f_mount(FATFS *fs, const char *path, uint8_t opt) { (void)fs; (void)path; (void)opt; return FR_OK; }
@@ -103,7 +103,46 @@ FRESULT f_close(FIL *fp)
     return FR_OK;
 }
 
-FRESULT f_stat(const char *path, FILINFO *fno) { (void)path; (void)fno; return FR_OK; }
+FRESULT f_stat(const char *path, FILINFO *fno)
+{
+    (void)fno;
+    if (index_csv[0] && !strcmp(path, "INDEX.CSV")) return FR_OK;
+    char full[600];
+    snprintf(full, sizeof(full), "%s/%s", dir, path);
+    FILE *f = fopen(full, "rb");
+    if (!f) return FR_NO_FILE;
+    fclose(f);
+    return FR_OK;
+}
+
+static bool ends_with(const char *s, const char *end)
+{
+    size_t n = strlen(s), m = strlen(end);
+    if (n < m) return false;
+    for (size_t i = 0; i < m; i++) {
+        char a = s[n - m + i], b = end[i];
+        if (a >= 'A' && a <= 'Z') a = (char)(a + 32);
+        if (a != b) return false;
+    }
+    return true;
+}
+
+/* The sample songs, found from the current folder or from where demo.exe lives. */
+static const char *default_songs(const char *exe)
+{
+    static char path[600];
+    snprintf(path, sizeof(path), "%s/INDEX.CSV", DEFAULT_SONGS);
+    FILE *f = fopen(path, "rb");
+    if (f) {
+        fclose(f);
+        return DEFAULT_SONGS;
+    }
+    const char *slash = strrchr(exe, '/'), *bslash = strrchr(exe, '\\');
+    if (bslash > slash) slash = bslash;
+    if (!slash) return DEFAULT_SONGS;
+    snprintf(path, sizeof(path), "%.*s/%s", (int)(slash - exe), exe, DEFAULT_SONGS);
+    return path;
+}
 
 /* ---- one DMA half: the "hardware" frees a half, the firmware main loop refills it ---- */
 
@@ -143,10 +182,10 @@ static void status(void)
 
 static bool load(int argc, char **argv, float *start)
 {
-    const char *song = DEFAULT_SONGS;
+    const char *song = default_songs(argv[0]);
     float bpm = 0.0f;
     int a = 1;
-    if (a < argc && !strcmp(argv[a], "--render")) a++;
+    while (a < argc && (!strcmp(argv[a], "--render") || ends_with(argv[a], ".exe"))) a++;
     if (a < argc) {
         song = argv[a];
         bpm = a + 1 < argc ? (float)atof(argv[a + 1]) : 0.0f;
