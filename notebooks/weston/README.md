@@ -702,3 +702,17 @@ look for bridges under the microscope, then continuity with no power, then a cur
 
 
 
+## 11/30
+
+Alan stayed over break, worked on project a little. (DAWG)
+
+Mock demo and mock presentation today. Better than expected, was worried about time but filled up more than enough
+
+Checks before turning it on: r307 about 100k, r308 about 85k, r303 about 3.3k. No beeps between stm32 pins.
+
+First power up, 3.7V at 100mA limit into TP302 with ground on TP306, switch on. Supply shows no current. TP303 has 3.7V but TP304 (the 3.3V rail) is basically zero, same with TP305 and C212. So the battery voltage gets to the buck boost and nothing comes out. Can't reach the L301 pads, they're under the part.
+
+![power schematic](schematic_power.png)
+
+Power page of the schematic so i can see what i'm probing.
+
