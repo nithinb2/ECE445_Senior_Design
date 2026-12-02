@@ -716,3 +716,24 @@ First power up, 3.7V at 100mA limit into TP302 with ground on TP306, switch on. 
 
 Power page of the schematic so i can see what i'm probing.
 
+## 12/1
+
+Whole afternoon on the regulator (U302) w/ the keysight DMM. Still nothing out of it
+- diode test on TP303 reads 0.775V so the input side is fine
+- feedback pads read open both ways, pin 3 of U302 wasnt even soldered. fixed, reads 1.4V now
+- powered it: 12mV on TP304 at 3mA. so its switching but nothing actually comes out
+- corner to corner on U302 (thru the inductor) reads megaohms when it should be under 1 ohm. each corner is 0.45V to ground on diode mode so the chip pins are at least touching
+- took L301 off, bare pads are abt 500 ohms to ground and open to each other so the pads are fine. put it back
+- resoldered U302 and now TP304 reads 3.7V, input is going straight thru. bridges under the chip (TP303 to TP304 600 ohms, R307 abt 0, R308 abt 500)
+- pulled U302 and put it back: 0V, then 0.5V at 5mA, then a dead short on the input (0.007V at 0.099A). cleared it
+- then the rail just came up to 3.3V with nothing changed?? so theres a joint on U302 that comes and goes
+- next power up the supply sat at 1.67V and 0.099A. TP304 to TP306 reads 1 ohm with power off, so now the 3.3V rail itself is shorted somewhere. great!
+
+To find it w the power off: nulled the meter, black on TP306, red on the 3.3V side of each cap. lowest number is closest to the short
+
+C402 (motion sensor) 1.295, C205 1.319, C204 1.370, C308 (regulator) 1.374, C502 (SD) 1.467, C311 (audio) 1.573 ohms
+
+So its by the motion sensor or the stm32, not the regulator. 1.3 ohms feels more like a dead part than a solder bridge
+
+also made a tool with claude that lets me search a part number and it shows on my actual picture of our circuit board, pretty cool for debugging, lets me keep notes on specific parts and what they should be reading. 
+
