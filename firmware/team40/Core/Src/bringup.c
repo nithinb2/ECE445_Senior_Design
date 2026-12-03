@@ -8,6 +8,8 @@
 #include "main.h"
 #include "console.h"
 #include "fatfs.h"
+#include "gfx.h"
+#include "oled.h"
 #include "player.h"
 #include "track_index.h"
 
@@ -15,8 +17,8 @@ extern ADC_HandleTypeDef hadc1;
 extern I2C_HandleTypeDef hi2c1;
 extern I2S_HandleTypeDef hi2s2;
 extern SPI_HandleTypeDef hspi1;
+extern SD_HandleTypeDef hsd;
 
-#define OLED_ADDR      0x3C
 #define IMU_WHO_AM_I   0x75
 #define IMU_ID         0x47
 #define IMU_PWR_MGMT0  0x4E
@@ -31,17 +33,61 @@ static float ratio = 1.0f;
 static uint8_t buf[4096] __attribute__((aligned(4)));
 static int16_t tone[TONE_FRAMES * 2];
 
+/* Everything is also shown on the OLED, so the board can be checked without a UART adapter. */
+static struct { const char *name; bool ok; } results[12];
+static int n_results;
+static char detail_line[24];
+static int imu_mg = -1;
+static const char *last_button = "-";
+
+static void screen(const char *status)
+{
+    if (!oled_ok()) return;
+    gfx_t *g = oled_fb();
+    char s[32];
+    gfx_clear(g);
+    if (status) snprintf(s, sizeof(s), "BRING-UP: %s", status);
+    else if (fails) snprintf(s, sizeof(s), "BRING-UP  %d FAIL", fails);
+    else snprintf(s, sizeof(s), "BRING-UP  ALL PASS");
+    gfx_text(g, 0, 0, s);
+    gfx_hline(g, 0, 127, 9);
+    for (int i = 0; i < n_results; i++) {
+        snprintf(s, sizeof(s), "%-5s %s", results[i].name, results[i].ok ? "ok" : "FAIL");
+        int x = (i % 2) * 66, y = 12 + (i / 2) * 8;
+        gfx_text(g, x, y, s);
+        if (!results[i].ok) gfx_invert(g, x + 35, y - 1, 25, 9);
+    }
+    gfx_text(g, 0, 48, detail_line);
+    if (!status) {
+        snprintf(s, sizeof(s), "%4dmg %-5s x%d.%02d", imu_mg, last_button, (int)ratio, (int)(ratio * 100 + 0.5f) % 100);
+        gfx_text(g, 0, 57, s);
+    }
+    oled_commit();
+}
+
+static void screen_now(const char *status)
+{
+    screen(status);
+    while (oled_ok() && oled_busy()) oled_task();
+}
+
 static void report(const char *name, bool ok, const char *detail)
 {
     if (!ok) fails++;
     printf("%-8s %s  %s\r\n", name, ok ? "PASS" : "FAIL", detail);
+    if (n_results < 12) {
+        results[n_results].name = name;
+        results[n_results++].ok = ok;
+    }
+    screen_now("...");
 }
 
 static void test_clock(void)
 {
-    char d[64];
-    snprintf(d, sizeof(d), "SYSCLK %lu Hz, device ID 0x%03lx", HAL_RCC_GetSysClockFreq(), HAL_GetDEVID());
-    report("clock", HAL_RCC_GetSysClockFreq() == 84000000, d);
+    char d[80];
+    snprintf(d, sizeof(d), "SYSCLK %lu Hz from %s, device ID 0x%03lx", HAL_RCC_GetSysClockFreq(),
+             clock_on_hsi ? "internal oscillator (crystal didn't start)" : "crystal", HAL_GetDEVID());
+    report("clock", !clock_on_hsi && HAL_RCC_GetSysClockFreq() == 84000000, d);
 }
 
 static void test_vbat(void)
@@ -69,7 +115,7 @@ static void test_buttons(void)
         { "DOWN", BTN_DOWN_GPIO_Port, BTN_DOWN_Pin }, { "LEFT", BTN_LEFT_GPIO_Port, BTN_LEFT_Pin },
         { "RIGHT", BTN_RIGHT_GPIO_Port, BTN_RIGHT_Pin },
     };
-    char d[64] = "pressed:";
+    char d[64] = "held at startup:";
     bool none = true;
     for (unsigned i = 0; i < sizeof(b) / sizeof(b[0]); i++) {
         if (HAL_GPIO_ReadPin(b[i].port, b[i].pin) == GPIO_PIN_RESET) {
@@ -78,26 +124,14 @@ static void test_buttons(void)
             none = false;
         }
     }
-    report("buttons", none, none ? "all released (press them later, they print)" : d);
-}
-
-static void oled_cmd(uint8_t c)
-{
-    HAL_I2C_Mem_Write(&hi2c1, OLED_ADDR << 1, 0x00, 1, &c, 1, 10);
+    /* Informational only: press each button and check its name on the bottom line. */
+    report("btns", true, none ? "all released (press them, they print)" : d);
 }
 
 static void test_oled(void)
 {
-    bool ok = HAL_I2C_IsDeviceReady(&hi2c1, OLED_ADDR << 1, 3, 20) == HAL_OK;
-    if (ok) {
-        static const uint8_t init[] = { 0xAE, 0xD5, 0x80, 0xA8, 0x3F, 0xD3, 0x00, 0x40, 0x8D, 0x14, 0x20, 0x00,
-                                        0xA1, 0xC8, 0xDA, 0x12, 0x81, 0xCF, 0xD9, 0xF1, 0xDB, 0x40, 0xA4, 0xA6, 0xAF };
-        for (unsigned i = 0; i < sizeof(init); i++) oled_cmd(init[i]);
-        for (int i = 0; i < 1024; i++) buf[i] = (i % 128 < 2 || i % 128 > 125 || i < 128 || i >= 896) ? 0xFF : ((i & 8) ? 0xAA : 0x55);
-        for (int i = 0; i < 1024; i += 128)
-            HAL_I2C_Mem_Write(&hi2c1, OLED_ADDR << 1, 0x40, 1, &buf[i], 128, 50);
-    }
-    report("oled", ok, ok ? "ACK at 0x3C, screen should show a border and checkerboard" : "no ACK at 0x3C");
+    bool ok = oled_init();
+    report("oled", ok, ok ? "ACK at 0x3C, results also show on the screen" : "no ACK at 0x3C");
 }
 
 static uint8_t imu_read(uint8_t reg, uint8_t *data, uint16_t n)
@@ -130,6 +164,7 @@ static void test_imu(void)
     imu_read(IMU_WHO_AM_I, &id, 1);
     char d[64];
     snprintf(d, sizeof(d), "WHO_AM_I 0x%02x (expect 0x%02x)", id, IMU_ID);
+    snprintf(detail_line, sizeof(detail_line), "imu id %02x", id);
     report("imu", id == IMU_ID, d);
     if (id != IMU_ID) return;
 
@@ -142,6 +177,7 @@ static void test_imu(void)
     int z = (int16_t)(a[4] << 8 | a[5]) * 1000 / 2048;
     int g = (int)sqrtf((float)(x * x + y * y + z * z));
     snprintf(d, sizeof(d), "x %d y %d z %d mg, |a| %d mg (expect ~1000)", x, y, z, g);
+    imu_mg = g;
     report("accel", g > 800 && g < 1200, d);
 }
 
@@ -172,12 +208,17 @@ static void test_sd(void)
 {
     char d[80];
     bool present = HAL_GPIO_ReadPin(SD_DETECT_GPIO_Port, SD_DETECT_Pin) == GPIO_PIN_RESET;
-    report("sd_det", present, present ? "card detected" : "no card (or detect switch not working)");
+    report("sddet", present, present ? "card detected" : "no card (or detect switch not working)");
 
     FRESULT r = f_mount(&SDFatFS, SDPath, 1);
-    snprintf(d, sizeof(d), "f_mount = %d", r);
-    report("sd_mount", r == FR_OK, d);
-    if (r != FR_OK) return;
+    snprintf(d, sizeof(d), "f_mount = %d, SD error 0x%lx", r, (unsigned long)hsd.ErrorCode);
+    report("mount", r == FR_OK, d);
+    if (r != FR_OK) {
+        size_t n = strlen(detail_line);
+        snprintf(detail_line + n, sizeof(detail_line) - n, " mnt%d e%lx", r, (unsigned long)hsd.ErrorCode);
+        screen_now("...");
+        return;
+    }
 
     DIR dir;
     FILINFO fi;
@@ -197,7 +238,7 @@ static void test_sd(void)
     FIL f;
     if (f_open(&f, idx.tracks[0].file, FA_READ) != FR_OK) {
         snprintf(d, sizeof(d), "can't open %s", idx.tracks[0].file);
-        report("sd_read", false, d);
+        report("read", false, d);
         return;
     }
     uint32_t total = 0, t0 = HAL_GetTick();
@@ -208,7 +249,9 @@ static void test_sd(void)
     f_close(&f);
     uint32_t kbps = ms ? total / ms : 0;   /* bytes per ms = KB/s */
     snprintf(d, sizeof(d), "%lu KB in %lu ms = %lu KB/s (need 176)", total / 1024, ms, kbps);
-    report("sd_read", kbps > 300, d);
+    snprintf(detail_line + strlen(detail_line), sizeof(detail_line) - strlen(detail_line), " %dtrk %luKB/s",
+             idx.count, (unsigned long)kbps);
+    report("read", kbps > 300, d);
     sd_ok = true;
 }
 
@@ -253,15 +296,17 @@ void bringup_run(void)
     HAL_GPIO_WritePin(LED_GPIO_Port, LED_Pin, GPIO_PIN_SET);
     printf("\r\n==== Team 40 bring-up ====\r\n");
 
+    test_oled();
     test_clock();
     test_vbat();
     test_buttons();
-    test_oled();
     test_imu();
     test_sd();
+    screen_now("audio");
     test_audio();
 
     printf("==== %d check(s) failed ====\r\n", fails);
+    screen_now(NULL);
     if (sd_ok) {
         printf("UP/DOWN: tempo, PLAY: pause, RIGHT: next track\r\n");
         player_init();
@@ -271,15 +316,28 @@ void bringup_run(void)
 
 void bringup_task(void)
 {
-    static uint32_t last_led, last_btn;
+    static uint32_t last_led, last_btn, last_screen;
     static uint8_t prev = 0x1F;
     static bool paused;
     uint32_t now = HAL_GetTick();
 
     player_task();
+    oled_task();
     if (sd_ok && player_state() == PLAYER_ENDED) {
         cur_track = (cur_track + 1) % idx.count;
         start_track();
+    }
+    if (now - last_screen >= 300) {         /* live accel and last button on the bottom line */
+        last_screen = now;
+        if (imu_mg >= 0) {
+            uint8_t a[6];
+            imu_read(IMU_ACCEL_X1, a, 6);
+            int x = (int16_t)(a[0] << 8 | a[1]) * 1000 / 2048;
+            int y = (int16_t)(a[2] << 8 | a[3]) * 1000 / 2048;
+            int z = (int16_t)(a[4] << 8 | a[5]) * 1000 / 2048;
+            imu_mg = (int)sqrtf((float)(x * x + y * y + z * z));
+        }
+        screen(NULL);
     }
 
     if (now - last_led >= (fails ? 100u : 500u)) {
@@ -298,7 +356,10 @@ void bringup_task(void)
 
     static const char *names[] = { "PLAY", "UP", "DOWN", "LEFT", "RIGHT" };
     for (int i = 0; i < 5; i++)
-        if (pressed & (1 << i)) printf("button   %s\r\n", names[i]);
+        if (pressed & (1 << i)) {
+            printf("button   %s\r\n", names[i]);
+            last_button = names[i];
+        }
 
     if (!sd_ok) return;
     if (pressed & 0x02) ratio = fminf(ratio + 0.05f, 1.10f);

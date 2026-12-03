@@ -55,23 +55,30 @@ STM32CubeIDE project from `firmware/team40/team40.ioc`. Everything below lives i
 
 ### Running it
 
-`Core/Inc/app.h` picks what runs: `#define FW_BRINGUP 1` runs the bring-up checks (start here on a new board), `0` runs the player. main.c already calls the right one.
+`Core/Inc/app.h` picks what runs with `#define FW_MODE`. main.c already calls the right one.
 
-Controls on the player:
+| FW_MODE | Runs |
+|---|---|
+| 0 | Player in Follow mode, cadence from the IMU. Music starts by itself, PLAY is unused |
+| 1 | Bring-up checks (start here on a new board) |
+| 2 | Same as 0, but LEFT/RIGHT set the cadence (starts at 150 spm, steps of 10, 80–200), for demos without the IMU |
+| 3 | Full player: PLAY play/pause, hold PLAY for Target mode |
 
-| Button | Follow mode | Target mode |
-|---|---|---|
-| PLAY | Play / pause. Hold 2 s: switch mode | same |
-| UP / DOWN | Volume (0–15) | Volume |
-| RIGHT / LEFT | Next / previous track | Target cadence ±1 (140–190), hold to repeat |
+Controls:
+
+| Button | FW_MODE 0 | FW_MODE 2 | FW_MODE 3, Follow | FW_MODE 3, Target |
+|---|---|---|---|---|
+| PLAY | – | – | Play / pause. Hold 2 s: switch mode | same |
+| UP / DOWN | Volume (0–15) | Volume | Volume | Volume |
+| RIGHT / LEFT | Next / previous track | Cadence ±10 spm | Next / previous track | Target cadence ±1 (140–190), hold to repeat |
 
 In Follow mode the tempo follows the runner, moving at most 4 BPM per second, and switches tracks when the stretch would leave 0.90–1.10. In Target mode the music holds the target tempo; more than 3 spm off target starts muffling the music with a low-pass filter that is strongest at 15 spm off, and it clears again as the runner gets back on pace.
 
-The screen shows the mode, battery, cadence (big), playback tempo and stretch, song title with progress, play state and volume.
+The screen shows the mode, battery, cadence (big), playback tempo and stretch, song title with progress, play state and volume. Hold UP + DOWN for 1 s to switch to a debug screen (cadence status and quality, IMU rate and fault counters, track and stretch, low-pass cutoff, underruns, longest refill time, battery voltage, live acceleration), and again to switch back.
 
 ### Bring-up test
 
-`bringup.c` runs once at power-up and prints PASS/FAIL for each block over the UART header J203 (115200 8N1): clock, VSYS voltage, buttons, OLED, IMU, SD card and INDEX.CSV, then a 441 Hz tone left/right/both. If the SD card has tracks it then plays the first one: UP/DOWN change the tempo ratio, PLAY pauses, RIGHT skips. The LED blinks slowly when everything passed, quickly when a check failed, and very fast and steady if a HAL init failed.
+`bringup.c` runs once at power-up and prints PASS/FAIL for each block over the UART header J203 (115200 8N1) and on the OLED: clock, VSYS voltage, OLED, IMU, SD card and INDEX.CSV (the line under the grid shows the IMU ID and, if mounting fails, `mnt<FatFs code> e<SD error>`; the bottom line shows the last button pressed), then a 441 Hz tone left/right/both. If the SD card has tracks it then plays the first one: UP/DOWN change the tempo ratio, PLAY pauses, RIGHT skips. The LED blinks slowly when everything passed, quickly when a check failed, and very fast and steady if a HAL init failed. If the 8 MHz crystal doesn't start, the clock falls back to the internal 16 MHz oscillator (still 84 MHz) and `clock` shows FAIL.
 
 Wire a 3.3 V USB-UART adapter to J203 (adapter RX to board TX/PA2, adapter TX to board RX/PA3, GND to GND, leave its VCC unconnected) and open the COM port at 115200 in PuTTY, Tera Term, or the STM32CubeIDE terminal.
 

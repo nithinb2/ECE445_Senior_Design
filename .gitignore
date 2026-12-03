@@ -24,3 +24,8 @@ firmware/team40/demo/demo
 firmware/team40/demo/demo.exe
 firmware/team40/demo/*.wav
 tools/music_prep/demo/out/
+
+# STM32CubeIDE workspace and debug launch files
+.metadata/
+firmware/team40/*.launch
+firmware/team40/team40.cfg

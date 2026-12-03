@@ -8,10 +8,16 @@
 #include "player.h"
 
 #define BANNER_MS 1500u
+#define MANUAL_START  150.0f
+#define MANUAL_STEP   10.0f
+#define MANUAL_MIN    80.0f
+#define MANUAL_MAX    200.0f
 
 static control_in_t in;
 static bool sim;
 static float sim_spm;
+static bool follow_only, manual;
+static char manual_msg[16];
 static uint32_t log_ms, last_log;
 static const char *banner;
 static uint32_t banner_until;
@@ -42,8 +48,27 @@ static char *fx3(char *s, float v)
 void control_init(void)
 {
     sim = false;
+    follow_only = manual = false;
     log_ms = 0;
     banner = NULL;
+}
+
+void control_follow_only(bool manual_cadence)
+{
+    follow_only = true;
+    manual = manual_cadence;
+    music_set_mode(MODE_FOLLOW);
+    if (manual) {
+        sim = true;
+        sim_spm = MANUAL_START;
+    }
+}
+
+static void set_manual(float spm)
+{
+    sim_spm = spm < MANUAL_MIN ? MANUAL_MIN : spm > MANUAL_MAX ? MANUAL_MAX : spm;
+    snprintf(manual_msg, sizeof(manual_msg), "CADENCE %d", (int)sim_spm);
+    show(manual_msg);
 }
 
 bool control_sim_cadence(float *spm)
@@ -57,6 +82,7 @@ void control_update(const control_in_t *i)
     in = *i;
     if (sim) music_set_cadence(sim_spm, sim_spm > 0.0f);
     else music_set_cadence(in.cad_spm, in.cad_valid);
+    if (follow_only && music_state() == MUSIC_STOPPED && !music_error()) music_play_pause();
 
     if (banner && (int32_t)(in.now_ms - banner_until) >= 0) banner = NULL;
     if (log_ms && in.now_ms - last_log >= log_ms) {
@@ -74,13 +100,14 @@ static void toggle_mode(void)
     show(target ? "TARGET MODE" : "FOLLOW MODE");
 }
 
-/* PLAY: play/pause, hold 2 s for mode.  UP/DOWN: volume.
-   LEFT/RIGHT: target cadence in Target mode, previous/next track in Follow mode. */
+/* PLAY: play/pause, hold 2 s for mode (unused in follow-only).  UP/DOWN: volume.
+   LEFT/RIGHT: manual cadence, else target cadence in Target mode, else previous/next track. */
 void control_button(const btn_event_t *ev)
 {
     bool repeat = ev->type == EV_REPEAT;
     switch (ev->btn) {
     case BTN_PLAY:
+        if (follow_only) break;
         if (ev->type == EV_LONG) toggle_mode();
         else if (ev->type == EV_PRESS) music_play_pause();
         break;
@@ -93,7 +120,9 @@ void control_button(const btn_event_t *ev)
     case BTN_RIGHT:
     case BTN_LEFT: {
         int d = ev->btn == BTN_RIGHT ? 1 : -1;
-        if (music_mode() == MODE_TARGET) music_set_target(music_target() + d);
+        if (manual) {
+            if (!repeat) set_manual(sim_spm + d * MANUAL_STEP);
+        } else if (music_mode() == MODE_TARGET) music_set_target(music_target() + d);
         else if (!repeat && d > 0) music_next();
         else if (!repeat) music_prev();
         break;

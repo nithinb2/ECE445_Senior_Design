@@ -507,6 +507,76 @@ static void test_no_card(void)
     CHECK(music_state() == MUSIC_PLAYING && peak_level(1.0) > 0.0f, "and plays again");
 }
 
+/* Board builds FW_MODE 0 and 2: Follow mode only, music starts by itself, PLAY does nothing. */
+static void restart_follow_only(bool manual)
+{
+    player_stop();
+    music_init();
+    control_init();
+    control_follow_only(manual);
+}
+
+static void test_follow_only(void)
+{
+    btn_event_t e;
+    float spm;
+
+    sim_cadence = 0.0f;
+    restart_follow_only(true);
+    run_s(1.0);
+    CHECK(music_state() == MUSIC_PLAYING && peak_level(0.5) > 0.0f, "manual: music starts by itself");
+    CHECK(control_sim_cadence(&spm) && spm == 150.0f, "manual: cadence starts at 150");
+    run_s(8.0);
+    CHECK(fabsf(tempo_now() - 150.0f) <= 1.0f, "manual 150: tempo %.2f", tempo_now());
+
+    e = (btn_event_t){ BTN_PLAY, EV_PRESS };
+    control_button(&e);
+    e.type = EV_LONG;
+    control_button(&e);
+    run_s(0.5);
+    CHECK(music_state() == MUSIC_PLAYING && music_mode() == MODE_FOLLOW, "PLAY ignored: still playing in Follow mode");
+
+    e = (btn_event_t){ BTN_RIGHT, EV_PRESS };
+    control_button(&e);
+    control_button(&e);
+    e.type = EV_REPEAT;
+    control_button(&e);
+    CHECK(control_sim_cadence(&spm) && spm == 170.0f, "RIGHT x2 -> 170, held arrow doesn't repeat: %.0f", spm);
+    uint32_t sw = music_switches();
+    run_s(10.0);
+    CHECK(fabsf(tempo_now() - 170.0f) <= 1.0f, "manual 170: tempo %.2f", tempo_now());
+    printf("  manual 150 -> 170: %s at %.1f BPM, %lu switch(es)\n", music_current()->track->file, tempo_now(),
+           (unsigned long)(music_switches() - sw));
+
+    e = (btn_event_t){ BTN_LEFT, EV_PRESS };
+    for (int i = 0; i < 20; i++) control_button(&e);
+    CHECK(control_sim_cadence(&spm) && spm == 80.0f, "LEFT bottoms out at 80: %.0f", spm);
+    e = (btn_event_t){ BTN_RIGHT, EV_PRESS };
+    for (int i = 0; i < 20; i++) control_button(&e);
+    CHECK(control_sim_cadence(&spm) && spm == 200.0f, "RIGHT tops out at 200: %.0f", spm);
+    run_s(12.0);
+    CHECK(fabsf(tempo_now() - 200.0f) <= 1.0f, "manual 200: tempo %.2f", tempo_now());
+
+    /* FW_MODE 0: the IMU cadence drives it, still starting by itself. */
+    sim_cadence = 168.0f;
+    restart_follow_only(false);
+    CHECK(!control_sim_cadence(NULL), "IMU mode: no simulated cadence");
+    run_s(8.0);
+    CHECK(music_state() == MUSIC_PLAYING && fabsf(tempo_now() - 168.0f) <= 1.0f, "IMU mode: starts and follows 168: %.2f",
+          tempo_now());
+
+    /* Card missing at power-up: starts on its own once the card is in. */
+    card_in = false;
+    restart_follow_only(true);
+    run_s(1.0);
+    CHECK(music_state() == MUSIC_STOPPED, "no card: nothing plays");
+    card_in = true;
+    run_s(3.0);
+    CHECK(music_state() == MUSIC_PLAYING && peak_level(0.5) > 0.0f, "card inserted: starts by itself");
+    sim_cadence = 0.0f;
+    control_init();
+}
+
 static void write_rec(const char *path)
 {
     FILE *f = fopen(path, "wb");
@@ -535,6 +605,7 @@ void test_music(int save)
     test_underruns();
     if (save) write_rec("sim_output.wav");
     test_no_card();
+    test_follow_only();
     char line[256];
     control_status_line(line, sizeof(line));
     printf("  stat: %s\n", line);

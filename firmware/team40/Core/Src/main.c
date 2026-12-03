@@ -59,6 +59,7 @@ UART_HandleTypeDef huart2;
 PCD_HandleTypeDef hpcd_USB_OTG_FS;
 
 /* USER CODE BEGIN PV */
+bool clock_on_hsi;
 
 /* USER CODE END PV */
 
@@ -121,7 +122,7 @@ int main(void)
   MX_USB_OTG_FS_PCD_Init();
   MX_FATFS_Init();
   /* USER CODE BEGIN 2 */
-#if FW_BRINGUP
+#if FW_MODE == 1
   bringup_run();
 #else
   app_init();
@@ -136,7 +137,7 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-#if FW_BRINGUP
+#if FW_MODE == 1
     bringup_task();
 #else
     app_task();
@@ -545,8 +546,27 @@ static void MX_GPIO_Init(void)
 void Error_Handler(void)
 {
   /* USER CODE BEGIN Error_Handler_Debug */
-  /* Fast LED blink = a HAL init failed (e.g. the 8 MHz crystal didn't start) */
+  /* The 8 MHz crystal didn't start: run the PLL from the internal 16 MHz oscillator and carry on. */
+  if (!clock_on_hsi && !(RCC->CR & RCC_CR_HSERDY) && __HAL_RCC_GET_SYSCLK_SOURCE() == RCC_SYSCLKSOURCE_STATUS_HSI)
+  {
+    clock_on_hsi = true;
+    RCC_OscInitTypeDef osc = {0};
+    osc.OscillatorType = RCC_OSCILLATORTYPE_HSE;
+    osc.HSEState = RCC_HSE_OFF;
+    osc.PLL.PLLState = RCC_PLL_ON;
+    osc.PLL.PLLSource = RCC_PLLSOURCE_HSI;
+    osc.PLL.PLLM = 16;
+    osc.PLL.PLLN = 336;
+    osc.PLL.PLLP = RCC_PLLP_DIV4;
+    osc.PLL.PLLQ = 7;
+    if (HAL_RCC_OscConfig(&osc) == HAL_OK) return;
+  }
+
+  /* Fast LED blink = a HAL init failed */
   __disable_irq();
+  __HAL_RCC_GPIOB_CLK_ENABLE();
+  GPIO_InitTypeDef led = { .Pin = LED_Pin, .Mode = GPIO_MODE_OUTPUT_PP };
+  HAL_GPIO_Init(LED_GPIO_Port, &led);
   while (1)
   {
     HAL_GPIO_TogglePin(LED_GPIO_Port, LED_Pin);

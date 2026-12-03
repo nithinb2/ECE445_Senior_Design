@@ -18,6 +18,9 @@ typedef struct {
 /* Device behaviour shared by the board and the host simulation: buttons, UART commands,
    cadence routing (IMU or simulated) and the periodic UART log. */
 void control_init(void);
+/* Follow mode only, music starts by itself, PLAY unused. manual_cadence: LEFT/RIGHT set the cadence
+   (starts at 150 spm, steps of 10) in place of the IMU. */
+void control_follow_only(bool manual_cadence);
 void control_update(const control_in_t *in);
 void control_button(const btn_event_t *ev);
 void control_command(const char *line);
