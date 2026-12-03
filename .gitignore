@@ -29,3 +29,7 @@ tools/music_prep/demo/out/
 .metadata/
 firmware/team40/*.launch
 firmware/team40/team40.cfg
+
+# Full-length songs for the SD card (too large for git; INDEX.CSV and CREDITS.txt are kept)
+tools/music_prep/downloads/*.mp3
+tools/music_prep/sd_card/*.WAV

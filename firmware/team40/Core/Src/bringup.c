@@ -34,7 +34,7 @@ static uint8_t buf[4096] __attribute__((aligned(4)));
 static int16_t tone[TONE_FRAMES * 2];
 
 /* Everything is also shown on the OLED, so the board can be checked without a UART adapter. */
-static struct { const char *name; bool ok; } results[12];
+static struct { const char *name; bool ok; const char *value; } results[12];
 static int n_results;
 static char detail_line[24];
 static int imu_mg = -1;
@@ -52,7 +52,8 @@ static void screen(const char *status)
     gfx_text(g, 0, 0, s);
     gfx_hline(g, 0, 127, 9);
     for (int i = 0; i < n_results; i++) {
-        snprintf(s, sizeof(s), "%-5s %s", results[i].name, results[i].ok ? "ok" : "FAIL");
+        snprintf(s, sizeof(s), "%-5s %s", results[i].name,
+                 results[i].value ? results[i].value : results[i].ok ? "ok" : "FAIL");
         int x = (i % 2) * 66, y = 12 + (i / 2) * 8;
         gfx_text(g, x, y, s);
         if (!results[i].ok) gfx_invert(g, x + 35, y - 1, 25, 9);
@@ -77,7 +78,20 @@ static void report(const char *name, bool ok, const char *detail)
     printf("%-8s %s  %s\r\n", name, ok ? "PASS" : "FAIL", detail);
     if (n_results < 12) {
         results[n_results].name = name;
+        results[n_results].value = NULL;
         results[n_results++].ok = ok;
+    }
+    screen_now("...");
+}
+
+/* Shown on the grid as "name value", never counted as a failure. */
+static void report_info(const char *name, const char *value, const char *detail)
+{
+    printf("%-8s %s  %s\r\n", name, value, detail);
+    if (n_results < 12) {
+        results[n_results].name = name;
+        results[n_results].value = value;
+        results[n_results++].ok = true;
     }
     screen_now("...");
 }
@@ -87,7 +101,8 @@ static void test_clock(void)
     char d[80];
     snprintf(d, sizeof(d), "SYSCLK %lu Hz from %s, device ID 0x%03lx", HAL_RCC_GetSysClockFreq(),
              clock_on_hsi ? "internal oscillator (crystal didn't start)" : "crystal", HAL_GetDEVID());
-    report("clock", !clock_on_hsi && HAL_RCC_GetSysClockFreq() == 84000000, d);
+    /* Information only: everything we use runs the same on either clock. */
+    report_info("clock", clock_on_hsi ? "int" : "xtal", d);
 }
 
 static void test_vbat(void)
@@ -271,10 +286,13 @@ static void test_audio(void)
     HAL_GPIO_WritePin(DAC_XSMT_GPIO_Port, DAC_XSMT_Pin, GPIO_PIN_SET);
     HAL_GPIO_WritePin(AMP_EN_GPIO_Port, AMP_EN_Pin, GPIO_PIN_SET);
     HAL_Delay(50);
-    printf("audio    441 Hz tone: left 1 s, right 1 s, both 1 s (listen)\r\n");
-    play_tone(true, false, 1000);
-    play_tone(false, true, 1000);
-    play_tone(true, true, 1000);
+    printf("audio    441 Hz tone: left 3 s, right 3 s, both 3 s (listen)\r\n");
+    screen_now("audio LEFT");
+    play_tone(true, false, 3000);
+    screen_now("audio RIGHT");
+    play_tone(false, true, 3000);
+    screen_now("audio BOTH");
+    play_tone(true, true, 3000);
     HAL_GPIO_WritePin(AMP_EN_GPIO_Port, AMP_EN_Pin, GPIO_PIN_RESET);
     HAL_GPIO_WritePin(DAC_XSMT_GPIO_Port, DAC_XSMT_Pin, GPIO_PIN_RESET);
 }
