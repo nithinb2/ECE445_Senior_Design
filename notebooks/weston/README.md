@@ -737,3 +737,17 @@ So its by the motion sensor or the stm32, not the regulator. 1.3 ohms feels more
 
 also made a tool with claude that lets me search a part number and it shows on my actual picture of our circuit board, pretty cool for debugging, lets me keep notes on specific parts and what they should be reading. 
 
+## 12/2
+
+Round 2 of the same test: C401 (motion sensor) 0.140, C206 0.156, C208 0.157, C207 0.162, C203 0.170, C202 0.193, C201 0.220 ohms
+
+Lowest at the motion sensor so pulled U401. the hard short went away but theres still abt 1.4 ohms. took C402 and C403 off too, both test fine on their own so its not them
+
+Round 3 w those off: C207 1.384, C203 1.387, C402 pad 1.396, C401 1.401, C205 1.406, C206 1.407, C202 1.414, C201 1.417, C204 1.468, C308 1.480 ohms
+
+Now lowest at the lower left of the stm32 (pins 12, 13, 18, 19). photos of the pins dont show a bridge. took the whole stm32 off and TP304 to TP306 reads over 20k. short is gone!! so there were two, one at the motion sensor and one at or under the stm32
+
+Regulator still doesnt work even w the chips off tho. TP304 near 0V, input 3.7V at 0.004A. resoldered L301 like 5 times and corner to corner on U302 still reads megaohms. the L301 pads are completely under the part so cant get the iron on them or even see the joint. idk if its not soldered, a dead inductor, or a pad i lifted. problem for another day
+
+for now gonna feed 3.3V from outside so we can at least test everything else before the demo
+
