@@ -116,16 +116,15 @@ static void test_buttons(void)
         { "RIGHT", BTN_RIGHT_GPIO_Port, BTN_RIGHT_Pin },
     };
     char d[64] = "held at startup:";
-    bool none = true;
+    const char *held = NULL;      /* shown on the OLED in place of "btns" */
     for (unsigned i = 0; i < sizeof(b) / sizeof(b[0]); i++) {
         if (HAL_GPIO_ReadPin(b[i].port, b[i].pin) == GPIO_PIN_RESET) {
             strcat(d, " ");
             strcat(d, b[i].name);
-            none = false;
+            if (!held) held = b[i].name;
         }
     }
-    /* Informational only: press each button and check its name on the bottom line. */
-    report("btns", true, none ? "all released (press them, they print)" : d);
+    report(held ? held : "btns", !held, held ? d : "all released (press them, they print)");
 }
 
 static void test_oled(void)
