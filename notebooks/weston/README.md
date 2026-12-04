@@ -751,3 +751,32 @@ Regulator still doesnt work even w the chips off tho. TP304 near 0V, input 3.7V 
 
 for now gonna feed 3.3V from outside so we can at least test everything else before the demo
 
+## 12/3
+
+L301 off, bench supply at 3.3V into J201, new stm32 on. 
+
+SCREEN WORKS LFG. Alan's test firmware says "BRING-UP 6 FAIL": oled ok, then clock, vbat, PLAY, imu, sddet, mount all fail
+
+- PLAY: reads low while the other 4 buttons read high. switch itself tested fine, stm32 pin 8 just wasnt soldered. reflowed pins 5 to 8 and all five read right now
+
+- SD: card is fine (32GB FAT32, 6 tracks), some of the card lines werent reaching the stm32. more soldering on the top edge pins and it mounts
+
+- clock: crystal doesnt start. firmware falls back to the internal one so leaving it
+
+- vbat: no battery hooked up so thats expected
+
+
+By tonight only vbat and imu fail. buttons, SD and the audio tones all pass
+
+The motion sensor (U401) is the problem child. should answer 0x47 and gives 0x00. tested by clocking the SPI lines by hand thru the programmer:
+
+first every register reads 0x00. then after soldering: nothing at all, data line just floats. then after reflow: back to all 0x00. then after another resolder: nothing again. See a pattern? 
+
+No bridges between the 4 lines and none stuck. each line only goes from one stm32 pin (20 to 23) to one sensor pad, and the vias are covered so theres nowhere to probe. checked our wiring against the datasheet pin table and its allowed. flips every time i rework it, so either a bad joint under the chip or the chip is just dead. third IMU BTW
+
+going to use phone timed run instead, so we can verify the rest of everything works, same sampling rate and format as the on board imu would give, so essentially a substitute
+
+![phone run steps per minute](2026-12-03_phone_run_spm.png)
+
+steps per minute in the phone recording vs what the metronome was set to. Alan is putting this on the SD card so the board runs its real cadence code on it
+
