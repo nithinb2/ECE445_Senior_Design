@@ -780,3 +780,34 @@ going to use phone timed run instead, so we can verify the rest of everything wo
 
 steps per minute in the phone recording vs what the metronome was set to. Alan is putting this on the SD card so the board runs its real cadence code on it
 
+## 12/4
+
+Final demo day
+
+Running off the battery now: LiPo (abt 3.9V) into an LM3940 3.3V regulator on a breadboard, then into the board's 3.3V pin. has to be like this since the buck boost is still dead. downside is a linear regulator needs more than 3.3V going in so we cant use the bottom of the battery. still lasts at least 2 hours and 40 minutes so its not like it matters lol
+
+![meter](2026-12-04_meter_3v3.jpg)
+
+3.246V on the meter with the bench supply off and the device running. 
+
+![device on battery](2026-12-04_device_on_battery.jpg)
+
+running off the LiPo. battery shows --% bc the battery sense isnt wired up
+
+Audio on the scope at the headphone jack:
+
+![scope rms](2026-12-04_scope_rms_music.jpg)
+
+60.44mV RMS with music playing. less than our max volume
+
+![scope readout](2026-12-04_scope_ch3_readout.jpg)
+
+3.375mV on ch3 at 10mV/div, for the DC offset
+
+![fft](2026-12-04_scope_fft_tone_comb.jpg)
+
+FFT w/ tones from 1k to 20k all playing at once
+
+
+Demo went fine i guess? didnt really get a lot of feedback so assuming all went fine
+
