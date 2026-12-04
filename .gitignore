@@ -37,3 +37,6 @@ firmware/team40/demo/cadence_demo
 firmware/team40/demo/cadence_demo.exe
 firmware/team40/demo/cadence_out.csv
 firmware/team40/demo/IMU.BIN
+
+# Claude working files
+Claude outputs/
