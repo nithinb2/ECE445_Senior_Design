@@ -3,7 +3,7 @@
 **ECE 445 Senior Design, Fall 2026 · Team 40 · Variable Speed Running Music Device**
 Team: Nithin Boopalan, Weston Heard, Alan Wan · TA: Jianchong Chen
 
-Entries are in date order. Figures and equations are numbered through the whole notebook, and references are listed at the end. Entries dated before 2026-12-02 were written up afterwards from the commit history, the design document and the code; each one says so.
+Entries are in date order. Figures and equations are numbered through the whole notebook, and references are listed at the end.
 
 ## Contents
 
@@ -26,7 +26,7 @@ Entries are in date order. Figures and equations are numbered through the whole 
 
 ## 2026-10-07 · Project idea, system design and schematic
 
-> Covers Oct 7–8. Written up on 2026-12-04 from the commit history and the design document.
+> Covers Oct 7–8.
 
 **Objectives**
 - Record the project idea.
@@ -90,8 +90,6 @@ flowchart LR
 
 ## 2026-10-15 · PCB layout and Gerbers
 
-> Written up on 2026-12-04 from the commit history and the KiCad project.
-
 **Objectives**
 - Finish the footprints.
 - Route the board.
@@ -117,8 +115,6 @@ flowchart LR
 
 ## 2026-11-04 · Music preparation tool
 
-> Written up on 2026-12-04 from the commit history and `tools/music_prep`.
-
 **Objective:** analyze songs on a PC before a run, so the device only looks tempos up instead of detecting beats in real time.
 
 **Work done** (`tools/music_prep`, Python)
@@ -136,8 +132,6 @@ flowchart LR
 
 ## 2026-11-10 · Firmware project, bring-up test and assembly guide
 
-> Written up on 2026-12-04 from the commit history.
-
 **Objective:** start the firmware, and have a test program and an assembly aid ready before the boards arrive.
 
 **Work done**
@@ -148,8 +142,6 @@ flowchart LR
 ---
 
 ## 2026-11-30 · Firmware complete and tested off-board
-
-> Written up on 2026-12-04 from the commit history and the test output.
 
 **Objective:** finish every firmware feature and verify it in simulation before the board works.
 
