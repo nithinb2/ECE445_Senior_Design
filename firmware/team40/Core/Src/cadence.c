@@ -7,6 +7,7 @@
 #include <string.h>
 
 #define GRAVITY_TAU_S   1.0f
+#define SETTLE_S        1.5f       /* extra wait after a reset: the gravity estimate starts from one sample */
 #define BP_LOW_HZ       0.7f
 #define BP_HIGH_HZ      5.0f
 #define STILL_RMS_G     0.04f
@@ -52,6 +53,7 @@ void cadence_reset(cadence_t *c)
     memset(c->buf, 0, sizeof(c->buf));
     c->head = 0;
     c->clean = 0;
+    c->settling = true;
     c->n_est = 0;
     c->spm = 0.0f;
     c->quality = 0.0f;
@@ -232,11 +234,13 @@ void cadence_update(cadence_t *c, uint32_t now_ms, uint32_t last_sample_ms)
         }
         return;
     }
-    if (c->clean < CAD_WIN) {
+    uint32_t need = CAD_WIN + (c->settling ? (uint32_t)(c->fs * SETTLE_S) : 0u);
+    if (c->clean < need) {
         c->status = CAD_FILLING;
         c->n_est = 0;
         return;
     }
+    c->settling = false;
 
     linearize(c);
     float e = 0.0f;

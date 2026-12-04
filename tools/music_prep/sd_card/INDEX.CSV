@@ -1,15 +1,19 @@
 file,bpm,confidence,first_beat_s,duration_s,title
+TRK001.WAV,84.04,5.8,0.087,234.34,Pyro Flow
 TRK007.WAV,92.0,6.72,0.012,195.71,Fearless First
 TRK008.WAV,100.0,5.49,0.595,120.01,Blippy Trance
 TRK009.WAV,107.95,6.29,0.525,182.28,Loopster
+TRK015.WAV,116.11,5.03,0.046,219.38,Journey To Ascend
 TRK010.WAV,121.95,5.29,0.476,129.91,Voxel Revolution
-TRK001.WAV,130.0,5.4,0.0,30.0,Vibe Ace
+TRK016.WAV,127.98,5.57,0.007,185.68,Laserpack
 TRK011.WAV,139.7,4.17,0.421,170.0,Trouble with Tribals
-TRK002.WAV,146.0,5.2,0.0,30.0,Malt Shop Bop
+TRK002.WAV,146.08,5.06,0.084,166.09,Malt Shop Bop
 TRK012.WAV,155.0,5.13,0.016,148.72,Cruising for Goblins
-TRK003.WAV,162.1,4.0,0.0,30.0,Mining by Moonlight
-TRK004.WAV,170.0,4.6,0.0,30.0,Exhilarate
-TRK005.WAV,178.2,4.1,0.0,30.0,Boogie Party
+TRK003.WAV,161.5,4.35,0.157,203.66,Mining by Moonlight
+TRK017.WAV,164.04,6.29,0.046,194.69,Upbeat Forever
+TRK004.WAV,170.1,4.77,0.081,145.48,Exhilarate
+TRK018.WAV,173.74,3.9,0.293,207.23,Fiddles McGinty
+TRK005.WAV,178.18,4.86,0.267,271.75,Boogie Party
 TRK013.WAV,184.55,3.97,0.197,193.38,The Entertainer
-TRK006.WAV,190.0,4.0,0.0,30.0,Guts and Bourbon
+TRK006.WAV,190.2,4.04,0.136,208.8,Guts and Bourbon
 TRK014.WAV,200.0,4.71,0.032,198.06,Winner Winner!

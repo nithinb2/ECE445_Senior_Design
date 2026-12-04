@@ -21,5 +21,6 @@ FRESULT f_read(FIL *fp, void *buf, UINT btr, UINT *br);
 FRESULT f_lseek(FIL *fp, uint32_t ofs);
 FRESULT f_close(FIL *fp);
 FRESULT f_stat(const char *path, FILINFO *fno);
+#define f_size(fp) ((fp)->size)
 
 #endif

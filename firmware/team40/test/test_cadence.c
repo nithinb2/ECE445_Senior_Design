@@ -175,7 +175,7 @@ static void test_running(void)
         for (uint32_t seed = 1; seed <= 3; seed++) {
             prof_a = spm;
             prof_t = 1e9f;
-            run_t r = run(prof_const, 30.0f, false, 0.85f, 200.0f, 200.0f, seed * 7919u, 5.0f);
+            run_t r = run(prof_const, 30.0f, false, 0.85f, 200.0f, 200.0f, seed * 7919u, 6.0f);
             CHECK(r.invalid == 0, "%.0f spm seed %u: %d of %d updates invalid", spm, seed, r.invalid, r.updates);
             CHECK(r.max_err <= 1.0f, "%.0f spm seed %u: max error %.2f spm", spm, seed, r.max_err);
             if (r.max_err > worst) worst = r.max_err;
@@ -192,7 +192,7 @@ static void test_drifting_gait(void)
     for (float spm = 145.0f; spm <= 190.0f; spm += 15.0f) {
         prof_a = spm;
         prof_t = 1e9f;
-        run_t r = run(prof_const, 30.0f, false, 0.85f, 200.0f, 200.0f, 77, 5.0f);
+        run_t r = run(prof_const, 30.0f, false, 0.85f, 200.0f, 200.0f, 77, 6.0f);
         CHECK(r.invalid == 0 && r.max_err <= 1.5f, "%.0f spm free gait: err %.2f, %d invalid", spm, r.max_err, r.invalid);
         if (r.max_err > worst) worst = r.max_err;
     }
@@ -205,7 +205,7 @@ static void test_asymmetric(void)
     /* A strongly uneven gait at 180 must not be read as a 90 spm walk. */
     prof_a = 180.0f;
     prof_t = 1e9f;
-    run_t r = run(prof_const, 30.0f, false, 0.55f, 200.0f, 200.0f, 99, 5.0f);
+    run_t r = run(prof_const, 30.0f, false, 0.55f, 200.0f, 200.0f, 99, 6.0f);
     CHECK(r.invalid == 0 && r.max_err <= 1.0f, "180 spm uneven gait: err %.2f, %d invalid", r.max_err, r.invalid);
 }
 
@@ -215,7 +215,7 @@ static void test_walking(void)
     for (float spm = 90.0f; spm <= 130.0f; spm += 10.0f) {
         prof_a = spm;
         prof_t = 1e9f;
-        run_t r = run(prof_const, 30.0f, true, 0.9f, 200.0f, 200.0f, 1234, 5.0f);
+        run_t r = run(prof_const, 30.0f, true, 0.9f, 200.0f, 200.0f, 1234, 6.0f);
         CHECK(r.invalid == 0 && r.max_err <= 2.0f, "%.0f spm walking: err %.2f, %d invalid", spm, r.max_err, r.invalid);
         if (r.max_err > worst) worst = r.max_err;
     }
@@ -229,7 +229,7 @@ static void test_step_change(void)
         prof_a = pairs[i][0];
         prof_b = pairs[i][1];
         prof_t = 20.0f;
-        run_t r = run(prof_step, 40.0f, false, 0.85f, 200.0f, 200.0f, 42 + i, 5.0f);
+        run_t r = run(prof_step, 40.0f, false, 0.85f, 200.0f, 200.0f, 42 + i, 6.0f);
         CHECK(r.settle >= 0.0f && r.settle <= 6.0f, "%.0f -> %.0f spm settles in %.2f s", prof_a, prof_b, r.settle);
         printf("cadence %.0f -> %.0f spm: settled in %.2f s\n", prof_a, prof_b, r.settle);
     }
@@ -240,8 +240,8 @@ static void test_rate_correction(void)
     /* IMU running 1.5% fast: wrong if uncorrected, right once the measured rate is used. */
     prof_a = 170.0f;
     prof_t = 1e9f;
-    run_t bad = run(prof_const, 20.0f, false, 0.85f, 203.0f, 200.0f, 5, 5.0f);
-    run_t good = run(prof_const, 20.0f, false, 0.85f, 203.0f, 203.0f, 5, 5.0f);
+    run_t bad = run(prof_const, 20.0f, false, 0.85f, 203.0f, 200.0f, 5, 6.0f);
+    run_t good = run(prof_const, 20.0f, false, 0.85f, 203.0f, 203.0f, 5, 6.0f);
     CHECK(bad.max_err > 1.5f, "uncorrected rate error should show, got %.2f", bad.max_err);
     CHECK(good.max_err <= 1.0f, "corrected rate: err %.2f", good.max_err);
 }

@@ -2,12 +2,12 @@ Music by Kevin MacLeod (incompetech.com)
 Licensed under Creative Commons: By Attribution 4.0
 http://creativecommons.org/licenses/by/4.0/
 
-TRK001.WAV  Vibe Ace (30 s clip)
-TRK002.WAV  Malt Shop Bop (30 s clip)
-TRK003.WAV  Mining by Moonlight (30 s clip)
-TRK004.WAV  Exhilarate (30 s clip)
-TRK005.WAV  Boogie Party (30 s clip)
-TRK006.WAV  Guts and Bourbon (30 s clip)
+TRK001.WAV  Pyro Flow
+TRK002.WAV  Malt Shop Bop
+TRK003.WAV  Mining by Moonlight
+TRK004.WAV  Exhilarate
+TRK005.WAV  Boogie Party
+TRK006.WAV  Guts and Bourbon
 TRK007.WAV  Fearless First
 TRK008.WAV  Blippy Trance
 TRK009.WAV  Loopster
@@ -16,3 +16,7 @@ TRK011.WAV  Trouble with Tribals
 TRK012.WAV  Cruising for Goblins
 TRK013.WAV  The Entertainer
 TRK014.WAV  Winner Winner!
+TRK015.WAV  Journey To Ascend
+TRK016.WAV  Laserpack
+TRK017.WAV  Upbeat Forever
+TRK018.WAV  Fiddles McGinty

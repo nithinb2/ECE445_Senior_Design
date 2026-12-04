@@ -11,6 +11,8 @@
 #include "music.h"
 #include "player.h"
 #include "test.h"
+#include "replay.h"
+#include "cadence.h"
 
 #define SR       44100
 #define HALF     PLAYER_HALF_FRAMES
@@ -105,11 +107,42 @@ FRESULT f_mount(FATFS *fs, const char *path, uint8_t opt)
     return card_in ? FR_OK : FR_NOT_READY;
 }
 
+static uint8_t *imu_bin;          /* IMU.BIN served by the fake card when set */
+static uint32_t imu_bin_len;
+
+/* control.c hooks for FW_MODE 4, as app.c implements them. */
+static cadence_t *hook_cad;
+static uint32_t hook_now;
+void control_replay_pause(bool pause) { if (pause) replay_pause(hook_now); else replay_resume(hook_now); }
+void control_replay_restart(void) { replay_restart(hook_now); if (hook_cad) cadence_reset(hook_cad); }
+
+static void make_imu_bin(int secs, float spm)
+{
+    int n = secs * (int)REPLAY_HZ;
+    imu_bin_len = (uint32_t)n * 6u;
+    imu_bin = realloc(imu_bin, imu_bin_len);
+    for (int i = 0; i < n; i++) {
+        float a[3];
+        runner_sample((float)REPLAY_HZ, spm, a);
+        for (int k = 0; k < 3; k++) {
+            int16_t v = (int16_t)lroundf(a[k] * 2048.0f);
+            imu_bin[6 * i + 2 * k] = (uint8_t)(v & 0xFF);
+            imu_bin[6 * i + 2 * k + 1] = (uint8_t)((uint16_t)v >> 8);
+        }
+    }
+}
+
 FRESULT f_open(FIL *fp, const char *path, uint8_t mode)
 {
     (void)mode;
     if (!card_in) return FR_NOT_READY;
     fp->pos = 0;
+    if (!strcmp(path, "IMU.BIN")) {
+        if (!imu_bin) return FR_NO_FILE;
+        fp->id = -2;
+        fp->size = imu_bin_len;
+        return FR_OK;
+    }
     if (!strcmp(path, "INDEX.CSV")) {
         fp->id = -1;
         fp->size = (uint32_t)strlen(index_csv);
@@ -131,7 +164,9 @@ FRESULT f_read(FIL *fp, void *buf, UINT btr, UINT *br)
     if (!card_in) return FR_DISK_ERR;
     UINT n = 0;
     while (n < btr && fp->pos < fp->size) {
-        if (fp->id < 0) {
+        if (fp->id == -2) {
+            out[n++] = imu_bin[fp->pos++];
+        } else if (fp->id < 0) {
             out[n++] = (uint8_t)index_csv[fp->pos++];
         } else if (fp->pos < 44) {
             out[n++] = wav_byte_header(&lib[fp->id], fp->pos++);
@@ -577,6 +612,131 @@ static void test_follow_only(void)
     control_init();
 }
 
+/* FW_MODE 4: recorded samples from IMU.BIN drive the cadence detector at 200 Hz, looping at the end. */
+static void test_replay(void)
+{
+    const int secs = 30;
+    make_imu_bin(secs, 170.0f);
+
+    static cadence_t c;
+    cadence_init(&c, CAD_FS_NOMINAL);
+    uint32_t t = 1000;
+    CHECK(replay_open(t), "replay opens IMU.BIN");
+    CHECK(fabsf(replay_len_s() - (float)secs) < 0.01f, "length %.1f s", replay_len_s());
+    int checks = 0, bad = 0;
+    float max_pos = 0.0f;
+    bool wrapped = false;
+    for (uint32_t end = t + 45000; t < end; t += 20) {
+        replay_poll(&c, t);
+        if (replay_pos_s() > max_pos) max_pos = replay_pos_s();
+        if (max_pos > 29.0f && replay_pos_s() < 2.0f) wrapped = true;
+        if (t % 250 == 0) {
+            cadence_update(&c, t, replay_last_ms());
+            if (t > 1000 + 8000 && (t < 1000 + 29000 || t > 1000 + 36000)) {   /* skip the window across the loop point */
+                checks++;
+                if (!cadence_valid(&c) || fabsf(cadence_spm(&c) - 170.0f) > 1.0f) bad++;
+            }
+        }
+    }
+    CHECK(bad == 0, "replayed 170 spm: %d of %d updates off by >1 spm", bad, checks);
+    CHECK(wrapped, "replay loops at the end of the file");
+
+    card_in = false;                     /* card pulled: buffered samples run out, reads fail, detector times out */
+    for (uint32_t end = t + 1500; t < end; t += 20) replay_poll(&c, t);
+    cadence_update(&c, t, replay_last_ms());
+    CHECK(!replay_ok() && !cadence_valid(&c), "card removed: replay stops, cadence invalid");
+    card_in = true;
+    free(imu_bin);
+    imu_bin = NULL;
+    CHECK(!replay_open(t), "no IMU.BIN: replay_open fails");
+    printf("replay: IMU.BIN at 170 spm through the detector, %d checks, loops at %.0f s\n", checks, replay_len_s());
+}
+
+/* FW_MODE 4 controls: PLAY pauses and resumes in place, hold PLAY swaps to manual at the current cadence
+   (LEFT/RIGHT to the next multiple of 10) and back to the recording from its start. */
+static void rep_run(cadence_t *c, uint32_t *t, uint32_t ms)
+{
+    for (uint32_t end = *t + ms; *t < end;) {
+        *t += 20;
+        hook_now = *t;
+        replay_poll(c, *t);
+        if (*t % 250 == 0 && !replay_paused()) cadence_update(c, *t, replay_last_ms());
+        control_in_t in = { *t, cadence_spm(c), cadence_valid(c), cadence_status_str(c->status), 3900, 70 };
+        control_update(&in);
+        music_task(*t);
+    }
+}
+
+static void press(int btn, btn_ev_type_t type)
+{
+    btn_event_t e = { (uint8_t)btn, (uint8_t)type };
+    control_button(&e);
+}
+
+static void test_replay_controls(void)
+{
+    static cadence_t c;
+    make_imu_bin(30, 158.0f);
+    player_stop();
+    music_init();
+    control_init();
+    control_replay_mode();
+    cadence_init(&c, CAD_FS_NOMINAL);
+    hook_cad = &c;
+    uint32_t t = 500000;
+    hook_now = t;
+    CHECK(replay_open(t), "IMU.BIN opens");
+    rep_run(&c, &t, 9000);
+    CHECK(cadence_valid(&c) && fabsf(cadence_spm(&c) - 158.0f) <= 1.0f, "recording: %.1f spm", cadence_spm(&c));
+    CHECK(music_state() == MUSIC_PLAYING, "music playing");
+
+    press(BTN_PLAY, EV_PRESS);
+    float held = replay_pos_s();
+    rep_run(&c, &t, 3000);
+    CHECK(control_paused() && music_state() == MUSIC_PAUSED && replay_paused(), "PLAY pauses music and recording");
+    CHECK(fabsf(replay_pos_s() - held) < 0.05f, "recording holds its place while paused: %.2f -> %.2f", held,
+          replay_pos_s());
+    press(BTN_PLAY, EV_PRESS);
+    rep_run(&c, &t, 1000);
+    CHECK(!control_paused() && music_state() == MUSIC_PLAYING, "PLAY resumes");
+    CHECK(fabsf(replay_pos_s() - (held + 1.0f)) < 0.1f, "continues from the same point: %.2f -> %.2f", held,
+          replay_pos_s());
+    CHECK(cadence_valid(&c), "cadence stays valid across the pause");
+
+    press(BTN_PLAY, EV_LONG);
+    float spm = 0.0f;
+    CHECK(control_manual() && control_sim_cadence(&spm) && fabsf(spm - 158.0f) <= 1.0f && spm == roundf(spm),
+          "hold PLAY: manual at the current cadence, %.0f spm", spm);
+    float in_rec = replay_pos_s();
+    rep_run(&c, &t, 2000);
+    CHECK(fabsf(replay_pos_s() - in_rec) < 0.05f, "recording stops while manual");
+    press(BTN_RIGHT, EV_PRESS);
+    control_sim_cadence(&spm);
+    float up1 = spm;
+    press(BTN_RIGHT, EV_PRESS);
+    control_sim_cadence(&spm);
+    float up2 = spm;
+    press(BTN_LEFT, EV_PRESS);
+    control_sim_cadence(&spm);
+    CHECK(up1 == 160.0f && up2 == 170.0f && spm == 160.0f, "RIGHT to the next 10: 160, 170, LEFT 160 (got %.0f %.0f %.0f)",
+          up1, up2, spm);
+    rep_run(&c, &t, 10000);
+    CHECK(fabsf(music_tempo() - 160.0f) <= 1.0f, "music at the manual cadence: %.1f", music_tempo());
+
+    press(BTN_PLAY, EV_LONG);
+    CHECK(!control_manual() && replay_pos_s() < 0.1f, "hold PLAY again: back to the recording from the start");
+    rep_run(&c, &t, 8000);
+    CHECK(cadence_valid(&c) && fabsf(cadence_spm(&c) - 158.0f) <= 1.0f, "recording again: %.1f spm",
+          cadence_spm(&c));
+
+    hook_cad = NULL;
+    replay_close();
+    free(imu_bin);
+    imu_bin = NULL;
+    control_init();
+    printf("replay controls: pause/resume in place, manual from 158 -> 160 -> 170 -> 160, back to the recording\n");
+}
+
 static void write_rec(const char *path)
 {
     FILE *f = fopen(path, "wb");
@@ -606,6 +766,8 @@ void test_music(int save)
     if (save) write_rec("sim_output.wav");
     test_no_card();
     test_follow_only();
+    test_replay();
+    test_replay_controls();
     char line[256];
     control_status_line(line, sizeof(line));
     printf("  stat: %s\n", line);

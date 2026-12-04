@@ -38,6 +38,7 @@ static struct { const char *name; bool ok; const char *value; } results[12];
 static int n_results;
 static char detail_line[24];
 static int imu_mg = -1;
+static uint8_t imu_live_id, imu_live_r1, imu_live_r2;
 static const char *last_button = "-";
 
 static void screen(const char *status)
@@ -60,7 +61,10 @@ static void screen(const char *status)
     }
     gfx_text(g, 0, 48, detail_line);
     if (!status) {
-        snprintf(s, sizeof(s), "%4dmg %-5s x%d.%02d", imu_mg, last_button, (int)ratio, (int)(ratio * 100 + 0.5f) % 100);
+        if (imu_mg >= 0)
+            snprintf(s, sizeof(s), "%4dmg %-5s x%d.%02d", imu_mg, last_button, (int)ratio, (int)(ratio * 100 + 0.5f) % 100);
+        else      /* IMU not answering: live WHO_AM_I so rework can be checked without a reset */
+            snprintf(s, sizeof(s), "id %02x %02x %02x %s", imu_live_id, imu_live_r1, imu_live_r2, last_button);
         gfx_text(g, 0, 57, s);
     }
     oled_commit();
@@ -166,11 +170,99 @@ static void imu_write(uint8_t reg, uint8_t val)
     HAL_GPIO_WritePin(IMU_CS_GPIO_Port, IMU_CS_Pin, GPIO_PIN_SET);
 }
 
+/* ---- IMU over bit-banged I2C (CS held high): tells a dead or wrong chip apart from an SPI wiring fault.
+   SCL = SCK pad 13 (PA5), SDA = MOSI pad 14 (PA7), AD0 = MISO pad 1 (PA6, pulled up so address 0x69). */
+#define SCL_PIN GPIO_PIN_5
+#define SDA_PIN GPIO_PIN_7
+
+static void i2c_delay(void) { for (volatile int i = 0; i < 150; i++); }   /* ~5 us half period at 84 MHz */
+static void scl(int v) { HAL_GPIO_WritePin(GPIOA, SCL_PIN, v ? GPIO_PIN_SET : GPIO_PIN_RESET); i2c_delay(); }
+static void sda(int v) { HAL_GPIO_WritePin(GPIOA, SDA_PIN, v ? GPIO_PIN_SET : GPIO_PIN_RESET); i2c_delay(); }
+static int sda_in(void) { return HAL_GPIO_ReadPin(GPIOA, SDA_PIN) == GPIO_PIN_SET; }
+
+static void i2c_start(void) { sda(1); scl(1); sda(0); scl(0); }
+static void i2c_stop(void) { sda(0); scl(1); sda(1); }
+
+static bool i2c_write(uint8_t b)
+{
+    for (int i = 7; i >= 0; i--) { sda((b >> i) & 1); scl(1); scl(0); }
+    sda(1);
+    scl(1);
+    bool ack = !sda_in();
+    scl(0);
+    return ack;
+}
+
+static uint8_t i2c_read_nack(void)
+{
+    uint8_t b = 0;
+    sda(1);
+    for (int i = 0; i < 8; i++) { scl(1); b = (uint8_t)(b << 1 | sda_in()); scl(0); }
+    sda(1); scl(1); scl(0);     /* NACK: last byte */
+    return b;
+}
+
+static int scl_in(void) { return HAL_GPIO_ReadPin(GPIOA, SCL_PIN) == GPIO_PIN_SET; }
+static char i2c_idle[8];    /* line levels with everything released: "hh" is healthy */
+
+/* Returns the address that answered (0 if none) and the WHO_AM_I it gave. */
+static uint8_t imu_i2c_probe(uint8_t *who)
+{
+    GPIO_InitTypeDef g = { .Pin = SCL_PIN | SDA_PIN, .Mode = GPIO_MODE_OUTPUT_OD, .Pull = GPIO_PULLUP,
+                           .Speed = GPIO_SPEED_FREQ_LOW };
+    HAL_GPIO_WritePin(GPIOA, SCL_PIN | SDA_PIN, GPIO_PIN_SET);
+    HAL_GPIO_Init(GPIOA, &g);
+    GPIO_InitTypeDef ad0 = { .Pin = GPIO_PIN_6, .Mode = GPIO_MODE_INPUT, .Pull = GPIO_PULLUP };
+    HAL_GPIO_Init(GPIOA, &ad0);
+    HAL_GPIO_WritePin(IMU_CS_GPIO_Port, IMU_CS_Pin, GPIO_PIN_SET);
+    HAL_Delay(2);
+
+    /* Idle levels before any traffic. SDA low here means the line is held down, so any "answer" is fake. */
+    snprintf(i2c_idle, sizeof(i2c_idle), "%c%c", scl_in() ? 'h' : 'L', sda_in() ? 'h' : 'L');
+    if (!sda_in()) {                      /* standard recovery: clock until the device lets go */
+        for (int i = 0; i < 9 && !sda_in(); i++) { scl(0); scl(1); }
+        i2c_stop();
+    }
+
+    uint8_t found = 0;
+    *who = 0;
+    for (uint8_t addr = 0x68; addr <= 0x69 && !found; addr++) {
+        i2c_start();
+        if (i2c_write((uint8_t)(addr << 1)) && i2c_write(IMU_WHO_AM_I)) {
+            i2c_start();
+            if (i2c_write((uint8_t)(addr << 1 | 1))) {
+                *who = i2c_read_nack();
+                found = addr;
+            }
+        }
+        i2c_stop();
+    }
+
+    /* Hand the pins back to SPI1. */
+    GPIO_InitTypeDef spi = { .Pin = SCL_PIN | SDA_PIN, .Mode = GPIO_MODE_AF_PP, .Pull = GPIO_NOPULL,
+                             .Speed = GPIO_SPEED_FREQ_VERY_HIGH, .Alternate = GPIO_AF5_SPI1 };
+    HAL_GPIO_Init(GPIOA, &spi);
+    return found;
+}
+
 static void test_imu(void)
 {
+    /* I2C first: the chip only stays in I2C mode until it sees SPI traffic. */
+    uint8_t who, addr = imu_i2c_probe(&who);
+    char d2[64];
+    if (addr) snprintf(d2, sizeof(d2), "I2C: answers at 0x%02x, WHO_AM_I 0x%02x (expect 0x47), idle %s", addr, who, i2c_idle);
+    else snprintf(d2, sizeof(d2), "I2C: no answer at 0x68/0x69, idle %s", i2c_idle);
+    printf("i2c      %s\r\n", d2);     /* shown on the OLED detail line, not the grid */
+    char i2c_note[20];
+    if (addr) snprintf(i2c_note, sizeof(i2c_note), " i2c%02x %s", who, i2c_idle);
+    else snprintf(i2c_note, sizeof(i2c_note), " i2c-- %s", i2c_idle);
     /* ICM-42688-P SPI max is 24 MHz; CubeMX default prescaler 2 gives 42 MHz. */
-    hspi1.Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_8;
+    hspi1.Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_64;   /* 1.3 MHz: rules out signal integrity */
     HAL_SPI_Init(&hspi1);
+    /* Weak pull-up on MISO: a silent IMU then reads ff, while 00 means something actively drives the line low. */
+    GPIO_InitTypeDef miso = { .Pin = GPIO_PIN_6, .Mode = GPIO_MODE_AF_PP, .Pull = GPIO_PULLUP,
+                              .Speed = GPIO_SPEED_FREQ_VERY_HIGH, .Alternate = GPIO_AF5_SPI1 };
+    HAL_GPIO_Init(GPIOA, &miso);
     HAL_GPIO_WritePin(IMU_CS_GPIO_Port, IMU_CS_Pin, GPIO_PIN_SET);
     HAL_Delay(5);
 
@@ -178,7 +270,7 @@ static void test_imu(void)
     imu_read(IMU_WHO_AM_I, &id, 1);
     char d[64];
     snprintf(d, sizeof(d), "WHO_AM_I 0x%02x (expect 0x%02x)", id, IMU_ID);
-    snprintf(detail_line, sizeof(detail_line), "imu id %02x", id);
+    snprintf(detail_line, sizeof(detail_line), "imu id %02x%.12s", id, i2c_note);
     report("imu", id == IMU_ID, d);
     if (id != IMU_ID) return;
 
@@ -353,6 +445,14 @@ void bringup_task(void)
             int y = (int16_t)(a[2] << 8 | a[3]) * 1000 / 2048;
             int z = (int16_t)(a[4] << 8 | a[5]) * 1000 / 2048;
             imu_mg = (int)sqrtf((float)(x * x + y * y + z * z));
+        } else {
+            imu_read(IMU_WHO_AM_I, &imu_live_id, 1);
+            imu_read(0x4F, &imu_live_r1, 1);      /* GYRO_CONFIG0, resets to 06 */
+            imu_read(0x4C, &imu_live_r2, 1);      /* INTF_CONFIG0, resets to 30 */
+            if (imu_live_id == IMU_ID) {
+                imu_write(IMU_PWR_MGMT0, 0x0F);
+                imu_mg = 0;
+            }
         }
         screen(NULL);
     }

@@ -14,6 +14,7 @@
 #include "oled.h"
 #include "player.h"
 #include "power.h"
+#include "replay.h"
 #include "ui.h"
 
 extern I2S_HandleTypeDef hi2s2;
@@ -26,6 +27,9 @@ static cadence_t cad;
 static power_t pwr;
 static ui_state_t ui;
 static uint32_t t_imu, t_cad, t_ui, t_led;
+#if FW_MODE == 4
+static uint32_t t_replay;
+#endif
 static uint32_t fault_sum;
 static bool ui_dirty, debug_screen;
 
@@ -57,8 +61,16 @@ static void render_debug(uint32_t now)
     if (cadence_valid(&cad)) snprintf(s, sizeof(s), "cad %ld q%d%%", (long)(cad.spm + 0.5f), (int)(cad.quality * 100.0f));
     else snprintf(s, sizeof(s), "cad -- %s", cadence_status_str(cad.status));
     gfx_text(g, 0, 8, s);
+#if FW_MODE == 4
+    (void)rate10;
+    if (control_manual()) snprintf(s, sizeof(s), "manual, rec @%ds", (int)replay_pos_s());
+    else if (replay_ok()) snprintf(s, sizeof(s), "replay %d/%ds%s", (int)replay_pos_s(), (int)replay_len_s(),
+                                   replay_paused() ? " ||" : "");
+    else snprintf(s, sizeof(s), "replay: no %s", REPLAY_FILE);
+#else
     snprintf(s, sizeof(s), "imu %s %u.%uHz %luk", im->ok ? "ok" : "ERR", rate10 / 10, rate10 % 10,
              (unsigned long)(im->samples / 1000));
+#endif
     gfx_text(g, 0, 16, s);
     snprintf(s, sizeof(s), "flt c%lu g%lu b%lu t%lu e%lu", (unsigned long)cad.faults[CAD_FAULT_CLIP],
              (unsigned long)cad.faults[CAD_FAULT_GAP], (unsigned long)cad.faults[CAD_FAULT_BAD_SAMPLE],
@@ -108,19 +120,34 @@ void app_init(void)
 
     bool oled = oled_init();
     splash("TEAM 40", "starting...");
+#if FW_MODE == 4
+    bool imu = false;                    /* cadence comes from IMU.BIN on the SD card */
+#else
     bool imu = imu_init();
+#endif
     cadence_init(&cad, CAD_FS_NOMINAL);
     int mv = power_read_mv();
     power_init(&pwr, mv);
     bool lib = music_init();
+#if FW_MODE == 4
+    bool rec = replay_open(HAL_GetTick());
+#endif
     control_init();
-#if FW_MODE != 3
+#if FW_MODE == 4
+    control_replay_mode();
+#elif FW_MODE != 3
     control_follow_only(FW_MODE == 2);
 #endif
     buttons_start();
 
     printf("oled     %s\r\n", yes(oled));
+#if FW_MODE == 4
+    (void)imu;
+    if (rec) printf("replay   %s, %d s\r\n", REPLAY_FILE, (int)replay_len_s());
+    else printf("replay   FAIL: no %s on the SD card\r\n", REPLAY_FILE);
+#else
     printf("imu      %s\r\n", yes(imu));
+#endif
     if (lib) printf("library  ok, %d tracks\r\n", music_index()->count);
     else printf("library  FAIL: %s\r\n", music_error());
     printf("battery  %d mV, %d%%\r\n", mv, pwr.pct);
@@ -128,10 +155,31 @@ void app_init(void)
     printf("Follow mode, LEFT/RIGHT set the cadence. Type help for UART commands.\r\n");
 #elif FW_MODE == 0
     printf("Follow mode, cadence from the IMU. Type help for UART commands.\r\n");
+#elif FW_MODE == 4
+    printf("Follow mode, cadence from the recording in %s. PLAY pauses, hold PLAY for manual cadence.\r\n", REPLAY_FILE);
 #else
     printf("PLAY starts music. Type help for UART commands.\r\n");
 #endif
     ui_dirty = true;
+}
+
+/* Called by control.c in FW_MODE 4 for PLAY (pause) and hold PLAY (recording <-> manual). */
+void control_replay_pause(bool pause)
+{
+#if FW_MODE == 4
+    if (pause) replay_pause(HAL_GetTick());
+    else replay_resume(HAL_GetTick());
+#else
+    (void)pause;
+#endif
+}
+
+void control_replay_restart(void)
+{
+#if FW_MODE == 4
+    replay_restart(HAL_GetTick());
+    cadence_reset(&cad);
+#endif
 }
 
 void control_print_imu(void)
@@ -185,21 +233,43 @@ void app_task(void)
     uint32_t now = HAL_GetTick();
     music_task(now);                     /* audio refill comes first */
 
+#if FW_MODE == 4
+    if (!replay_ok() && !music_error() && now - t_replay >= 2000u) {   /* card was out or file missing */
+        t_replay = now;
+        replay_open(now);
+    }
+    uint32_t last_sample = replay_last_ms();
+#else
+    uint32_t last_sample = imu_stats()->last_ms;
+#endif
     if (now - t_imu >= IMU_POLL_MS) {
         t_imu = now;
+#if FW_MODE == 4
+        replay_poll(&cad, now);
+        last_sample = replay_last_ms();
+#else
         imu_poll(&cad, now);
+        last_sample = imu_stats()->last_ms;
+#endif
     }
     if (now - t_cad >= CADENCE_MS) {
         t_cad = now;
         player_task();
-        cadence_update(&cad, now, imu_stats()->last_ms);
+#if FW_MODE == 4
+        if (!replay_paused())            /* paused: keep the window as it is instead of timing out */
+#endif
+            cadence_update(&cad, now, last_sample);
         power_update(&pwr, power_read_mv());
         log_faults();
         if (pwr.shutdown) power_off();
     }
     player_task();
 
-    control_in_t in = { now, cadence_spm(&cad), cadence_valid(&cad), cadence_status_str(cad.status), (int)pwr.mv, pwr.pct };
+    const char *cad_status = cadence_status_str(cad.status);
+#if FW_MODE == 4
+    if (!replay_ok()) cad_status = "no IMU.BIN";
+#endif
+    control_in_t in = { now, cadence_spm(&cad), cadence_valid(&cad), cad_status, (int)pwr.mv, pwr.pct };
     control_update(&in);
 
     btn_event_t ev;
@@ -228,7 +298,7 @@ void app_task(void)
     player_task();
     oled_task();
 
-    if (now - t_led >= (music_error() || (FW_MODE != 2 && !imu_stats()->ok) ? 100u : 500u)) {
+    if (now - t_led >= (music_error() || (FW_MODE != 2 && FW_MODE != 4 && !imu_stats()->ok) ? 100u : 500u)) {
         t_led = now;
         HAL_GPIO_TogglePin(LED_GPIO_Port, LED_Pin);
     }

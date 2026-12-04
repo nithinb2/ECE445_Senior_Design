@@ -1,5 +1,6 @@
 #include "control.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,6 +18,7 @@ static control_in_t in;
 static bool sim;
 static float sim_spm;
 static bool follow_only, manual;
+static bool replay_mode, paused;      /* FW_MODE 4: PLAY pauses, holding PLAY swaps recording <-> manual */
 static char manual_msg[16];
 static uint32_t log_ms, last_log;
 static const char *banner;
@@ -49,6 +51,7 @@ void control_init(void)
 {
     sim = false;
     follow_only = manual = false;
+    replay_mode = paused = false;
     log_ms = 0;
     banner = NULL;
 }
@@ -64,11 +67,58 @@ void control_follow_only(bool manual_cadence)
     }
 }
 
+void control_replay_mode(void)
+{
+    control_follow_only(false);
+    replay_mode = true;
+    paused = false;
+}
+
+bool control_manual(void) { return manual; }
+bool control_paused(void) { return paused; }
+
 static void set_manual(float spm)
 {
     sim_spm = spm < MANUAL_MIN ? MANUAL_MIN : spm > MANUAL_MAX ? MANUAL_MAX : spm;
     snprintf(manual_msg, sizeof(manual_msg), "CADENCE %d", (int)sim_spm);
     show(manual_msg);
+}
+
+/* Next multiple of 10 in direction d: 158 -> 160 (up) or 150 (down), 160 -> 170 or 150. */
+static float step_manual(float spm, int d)
+{
+    return d > 0 ? floorf(spm / MANUAL_STEP) * MANUAL_STEP + MANUAL_STEP
+                 : ceilf(spm / MANUAL_STEP) * MANUAL_STEP - MANUAL_STEP;
+}
+
+static void set_paused(bool p)
+{
+    paused = p;
+    if (p != (music_state() == MUSIC_PAUSED) && music_state() != MUSIC_STOPPED) music_play_pause();
+    if (!manual) control_replay_pause(p);
+    show(p ? "PAUSED" : manual ? "MANUAL" : "RECORDING");
+}
+
+/* Hold PLAY: recording -> manual at the cadence it was at; manual -> recording from the start. */
+static void swap_source(void)
+{
+    if (!manual) {
+        float spm = in.cad_valid ? in.cad_spm : music_follow_spm();
+        if (spm <= 0.0f) spm = MANUAL_START;
+        manual = true;
+        sim = true;
+        control_replay_pause(true);
+        set_manual(roundf(spm));
+    } else {
+        manual = false;
+        sim = false;
+        control_replay_restart();
+        show("RECORDING");
+    }
+    if (paused) {                        /* the swap also resumes the music */
+        paused = false;
+        if (music_state() == MUSIC_PAUSED) music_play_pause();
+    }
 }
 
 bool control_sim_cadence(float *spm)
@@ -107,6 +157,11 @@ void control_button(const btn_event_t *ev)
     bool repeat = ev->type == EV_REPEAT;
     switch (ev->btn) {
     case BTN_PLAY:
+        if (replay_mode) {
+            if (ev->type == EV_PRESS) set_paused(!paused);
+            else if (ev->type == EV_LONG) swap_source();
+            break;
+        }
         if (follow_only) break;
         if (ev->type == EV_LONG) toggle_mode();
         else if (ev->type == EV_PRESS) music_play_pause();
@@ -121,7 +176,7 @@ void control_button(const btn_event_t *ev)
     case BTN_LEFT: {
         int d = ev->btn == BTN_RIGHT ? 1 : -1;
         if (manual) {
-            if (!repeat) set_manual(sim_spm + d * MANUAL_STEP);
+            if (!repeat) set_manual(step_manual(sim_spm, d));
         } else if (music_mode() == MODE_TARGET) music_set_target(music_target() + d);
         else if (!repeat && d > 0) music_next();
         else if (!repeat) music_prev();

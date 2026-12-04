@@ -1,17 +1,42 @@
-# ECE445_Senior_Design
+# Variable Speed Running Music Device
 
-ECE 445 Team 40: a portable, waist-clipped music player that matches song tempo to the runner's cadence.
+**ECE 445 Senior Design, Fall 2026 · Team 40**
+Nithin Boopalan · Weston Heard · Alan Wan · TA: Jianchong Chen
+
+A waist-clipped music player that matches the music to a runner's pace. An IMU measures cadence (steps per minute), and an STM32 picks a song with a similar tempo and time-stretches it (WSOLA, pitch unchanged) so the beat lines up with the runner's steps. In **Follow** mode the music follows the runner; in **Target** mode it holds a chosen pace and muffles the music when the runner drifts off it.
+
+| | |
+|---|---|
+| Design document | [`docs/Design_Document_40.pdf`](docs/Design_Document_40.pdf) |
+| Lab notebooks | [Alan Wan](notebooks/alan/README.md) |
+| Schematic and PCB | [`hardware/team40/`](hardware/team40/) (KiCad 9) |
+| Firmware | [`firmware/team40/`](firmware/team40/) (STM32CubeIDE) |
+
+## Status
+
+| Block | State |
+|---|---|
+| Power | Runs from a bench supply or a battery through an external 3.3 V regulator; the on-board converter's inductor (L301) needs replacing |
+| MCU, OLED, buttons | Working |
+| microSD (SDIO) | Working: 18 songs, about 1.9 MB/s reads |
+| Audio (DAC, amp, jack) | Working |
+| Cadence and playback | Working on the board with button-set cadence (mode 2) and with recorded IMU data from the SD card (mode 4) |
+| IMU | Not responding (reads 0x00); board, wiring and firmware verified, see the notebook |
 
 ## Repository layout
 
 | Path | Contents |
 |---|---|
+| `notebooks/` | Lab notebooks, one folder per team member |
 | `docs/Design_Document_40.pdf` | Team design document |
 | `docs/course/` | ECE 445 PCB checklist and PCBway Gerber check guide (FA25) |
 | `firmware/team40/team40.ioc` | STM32CubeMX project (pin assignments and peripheral config) |
 | `firmware/team40/Core/` | Firmware: IMU cadence detection, track selection, WSOLA time stretch, SD playback, effects, OLED/buttons UI, UART commands |
 | `firmware/team40/test/` | PC tests and simulations for the firmware (gcc) |
+| `firmware/team40/demo/` | PC demos: playback through the laptop, and cadence on recorded IMU data |
 | `tools/music_prep/` | PC script: converts songs to WAV, detects BPM, writes `INDEX.CSV` for the SD card |
+| `tools/music_prep/sd_card/` | SD card contents: `INDEX.CSV`, `CREDITS.txt`, `IMU.BIN` (songs are kept out of git) |
+| `tools/imu_data/` | Recorded phone accelerometer data used to test the cadence detector |
 | `hardware/stm32f401rb_pinout.png` | MCU pinout from CubeMX |
 | `hardware/team40/` | KiCad 9 project: schematic (`team40.kicad_sch` + 6 sheets) and PCB (`team40.kicad_pcb`) |
 | `hardware/team40/lib/` | Project symbols (`team40.kicad_sym`) and footprints (`team40.pretty`) for the ICM-42688-P, TPS63020 and EXLA1V0402 inductor |
@@ -63,6 +88,7 @@ STM32CubeIDE project from `firmware/team40/team40.ioc`. Everything below lives i
 | 1 | Bring-up checks (start here on a new board) |
 | 2 | Same as 0, but LEFT/RIGHT set the cadence (starts at 150 spm, steps of 10, 80–200), for demos without the IMU |
 | 3 | Full player: PLAY play/pause, hold PLAY for Target mode |
+| 4 | Same as 0, but the cadence comes from a recording, `IMU.BIN` on the SD card, played at 200 Hz in place of the IMU (loops at the end). PLAY pauses and resumes the music and the recording in place. Hold PLAY to switch to manual cadence at the current value (LEFT/RIGHT step to the next multiple of 10, e.g. 158 → 160 → 170); hold PLAY again to go back to the recording from its start |
 
 Controls:
 
@@ -128,6 +154,19 @@ gcc '@build.rsp'
 ```
 
 UP/DOWN change the cadence by 1 spm, RIGHT/LEFT by 5, N skips to the next song, SPACE pauses, Q quits. The status line shows the cadence, the song's tempo, the stretch ratio and the tempo the music is playing at. It plays the six 30-second clips in `tools/music_prep/demo/songs` (130–190 BPM, so together they follow 117–209 spm; credits in `CREDITS.txt`). `./demo song.wav 128` plays one WAV at its BPM, `./demo <folder>` plays a folder made by `music_prep prep`, and `./demo --render` writes a scripted run to `demo_out.wav` instead of playing live.
+
+### Cadence on recorded data
+
+`cadence_demo` runs recorded accelerometer data through the firmware's cadence detector (`cadence.c`) and compares it with an independent spectral estimate. It reads a [Sensor Logger](https://www.tszheichoi.com/sensorlogger) recording (`AccelerometerUncalibrated.csv`, which keeps gravity) or any CSV with `seconds_elapsed`, `x`, `y`, `z`, resamples it to 200 Hz and rounds it to the IMU's ±16 g scale, so the detector sees what it would see on the board.
+
+```
+cd firmware/team40/demo
+gcc '@cadence.rsp'
+./cadence_demo                        # the phone run in tools/imu_data/phone_run
+./cadence_demo <folder or .csv> --bin IMU.BIN
+```
+
+It prints the cadence every 5 s, a 10 s summary and the agreement with the reference, and writes `cadence_out.csv`. `--bin` also writes `IMU.BIN`: copy it to the SD card root and flash `FW_MODE 4` to drive the player on the board from the recording. The included phone run steps from 120 to 190 spm in 10 spm stages; the detector is valid 97% of the time and matches each stage within about 1–2 spm.
 
 ## Music prep
 

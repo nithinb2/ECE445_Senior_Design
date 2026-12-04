@@ -334,6 +334,9 @@ static void MX_SDIO_SD_Init(void)
   hsd.Init.HardwareFlowControl = SDIO_HARDWARE_FLOW_CONTROL_DISABLE;
   hsd.Init.ClockDiv = 2;
   /* USER CODE BEGIN SDIO_Init 2 */
+  /* 12 MHz overruns the FIFO on polled reads (SD error 0x20). 48 / (8 + 2) = 4.8 MHz, 4-bit = 2.4 MB/s,
+     still far above the 176 KB/s audio needs. */
+  hsd.Init.ClockDiv = 8;
 
   /* USER CODE END SDIO_Init 2 */
 

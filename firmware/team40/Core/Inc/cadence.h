@@ -36,6 +36,7 @@ typedef struct {
     float buf[CAD_WIN];
     uint16_t head;
     uint32_t clean;             /* samples since last fault */
+    bool  settling;             /* after a reset: gravity and filters still converging */
     uint32_t last_ms;
     bool  have_time;
 

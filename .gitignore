@@ -33,3 +33,7 @@ firmware/team40/team40.cfg
 # Full-length songs for the SD card (too large for git; INDEX.CSV and CREDITS.txt are kept)
 tools/music_prep/downloads/*.mp3
 tools/music_prep/sd_card/*.WAV
+firmware/team40/demo/cadence_demo
+firmware/team40/demo/cadence_demo.exe
+firmware/team40/demo/cadence_out.csv
+firmware/team40/demo/IMU.BIN

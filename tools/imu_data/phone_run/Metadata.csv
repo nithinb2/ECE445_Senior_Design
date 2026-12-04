@@ -1,0 +1,2 @@
+version,device name,recording epoch time,recording time,recording timezone,platform,appVersion,device id,sensors,sampleRateMs,standardisation,platform version
+3,iPhone 16 Pro,1796356057529,2026-12-04_03-47-37,America/Chicago,ios,1.71,886f6e62-d0e5-4e68-814b-5ccbe6a3ecf2,Accelerometer|Annotation|AccelerometerUncalibrated,5||5,false,27.2.1
