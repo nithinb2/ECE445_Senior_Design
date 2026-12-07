@@ -816,3 +816,7 @@ Demo went fine i guess? didnt really get a lot of feedback so assuming all went 
 Working on final presentation. Nun much
 
 
+## 12/7
+
+Final presentation went good i thinK? almost went over on time, TA told prof to hurry up other presentations and idk if that was directed at us
+
