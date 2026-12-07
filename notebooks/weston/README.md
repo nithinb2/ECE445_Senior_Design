@@ -811,3 +811,8 @@ FFT w/ tones from 1k to 20k all playing at once
 
 Demo went fine i guess? didnt really get a lot of feedback so assuming all went fine
 
+## 12/6
+
+Working on final presentation. Nun much
+
+
