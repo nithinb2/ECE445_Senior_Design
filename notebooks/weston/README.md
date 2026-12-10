@@ -824,3 +824,6 @@ Final presentation went good i thinK? almost went over on time, TA told prof to 
 
 Worked on final report, was fun!
 
+## 12/10
+
+gonna turn in this notebook lol. realized i didnt have a lot of stuff about our TA but its bc we only like 3 meetings outside of the mandated demos and stuff
