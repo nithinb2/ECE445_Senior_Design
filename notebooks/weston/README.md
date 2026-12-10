@@ -820,3 +820,7 @@ Working on final presentation. Nun much
 
 Final presentation went good i thinK? almost went over on time, TA told prof to hurry up other presentations and idk if that was directed at us
 
+## 12/9
+
+Worked on final report, was fun!
+
