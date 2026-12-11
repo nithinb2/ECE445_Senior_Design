@@ -78,7 +78,7 @@ These were plans. The later entries give dates backed by actual files and measur
 | ≥2 h standalone playback | Start fully charged, disconnect everything, time continuous playback. Log start/end time, why it stopped, and the regulator setup. |
 | Controls and bounded audio output | Use all five switches and the OLED with the lid on. Into 32 Ω, check max RMS output, response relative to 1 kHz, and idle DC offset. |
 
-Cadence math: if one step spans *k* samples at sample rate *fₛ*, then **cadence = 60 fₛ/k**. At 200 Hz, lags 63 and 64 give 190.48 and 187.50 SPM, so rounding to a whole lag can miss ±1 SPM. Because of that, we interpolate the autocorrelation peak between samples. The window is 4 s (800 samples). The search starts in the running band so the estimator doesn't lock onto half-rate gait. [Design doc §§1.3, 2.3, tolerance analysis](evidence/design-document.txt)
+Cadence math: if one step spans *k* samples at sample rate *fₛ*, then **cadence = 60 fₛ/k**. At 200 Hz, lags 63 and 64 give 190.48 and 187.50 SPM, so rounding to a whole lag can miss ±1 SPM. Because of that, we interpolate the autocorrelation peak between samples. The window is 4 s (800 samples). The search starts in the running band so the estimator doesn't lock onto half-rate gait.
 
 ## 10/7 – Schematic revisions
 
@@ -111,7 +111,7 @@ Goal: lock connector locations, route all six subsystems, and keep the layout I 
 | Display and controls | OLED I²C on PB6/PB7, active-low buttons on PC0/1/2/4/5 | Firmware handles debounce, tap and hold. Reset is separate. |
 | Debug | J201 SWD, J203 UART, J202 BOOT0 | Which connector you're on decides whether pin 2 is power, data or boot select. |
 
-![STM32 pin assignments from the Team 40 CubeMX project](figures/pinout.png)
+![STM32 pin assignments from the Team 40 CubeMX project](pinout.png)
 
 **Figure 2.** STM32F401 pin config. For the routed nets and reference designators, open the KiCad project (six child sheets) in the archive. 
 
@@ -124,11 +124,11 @@ Goal: fit the PCB, battery, display, controls and clip around the real board out
 - The board's underside is 13 mm above the outer rear face. That leaves a 36.5 × 64.5 × 7 mm cavity for the 35 × 62 × 5 mm battery.
 - Case: 72 × 94 mm, 26 mm base, 2.4 mm lid, 1.6 mm bezel. Front height is 30 mm, not counting the clip.
 
-![Enclosure CAD preview for original case](figures/prototype.png)
+![Enclosure CAD preview for original case](prototype.png)
 
 **Figure 3.** My original fit prototype. The lid comes off for access to the electronics; the screw-on clip holds the unit on a waistband.
 
-![Dimensioned alignment drawing for PCB, ports and controls](figures/alignment.png)
+![Dimensioned alignment drawing for PCB, ports and controls](alignment.png)
 
 **Figure 4.** My alignment drawing, taken from the PCB. I located all five button centers from the board, so there are fewer stacked-up dimensions between each plunger and its switch. Origin is the upper-left board corner.
 
@@ -150,9 +150,9 @@ Revision 04: I shrank the footprint to **66.4 × 85.8 mm** and kept the battery,
 | Slide switch | 5 × 2.6 mm slot, 9 × 5.6 mm finger recess | Both positions reachable. |
 | Fasteners | 4× M3 × 20 through lid sleeves and PCB into base posts | Screws engage and the PCB stays flat. |
 
-![Compact enclosure revision CAD](figures/compact.png)
+![Compact enclosure revision CAD](compact.png)
 
-**Figure 5.** Revision 04. My plan was to print an open-bottom port cage before a full reprint. The model passed the nominal clearance checks, but I have no record of a physical test of this revision. In December I went back to the original 72 × 94 mm case for the guided lid. [Rev 04 notes](evidence/compact-fit.md) · [CAD clearances](evidence/compact-clearances.json)
+**Figure 5.** Revision 04. My plan was to print an open-bottom port cage before a full reprint. The model passed the nominal clearance checks, but I have no record of a physical test of this revision. In December I went back to the original 72 × 94 mm case for the guided lid.
 
 ## 11/30 – Firmware baseline
 
@@ -229,7 +229,7 @@ The spread was only 0.278 Ω. Modeling the copper put the MCU area, header suppl
 
 The MCU stayed a suspect; we never confirmed a single failed part.
 
-![Original photograph of Team 40 populated board](figures/board.jpg)
+![Original photograph of Team 40 populated board](board.jpg)
 
 **Figure 7.** Close-up of the U201 MCU pins on our board (IMG_1138). The placement map and schematic identify parts better than this photo. 
 
@@ -269,11 +269,11 @@ Goal: save the original photos of the board, supply and waveforms.
 
 IMG_1145 and IMG_1146 show the powered bench setup and a periodic scope trace; 1146 shows more of the board and wiring. The photos tie a trace to a bench session, but nothing records the probe net, attenuation, load and firmware mode together. I can't get headphone-jack amplitude or frequency response from them. I also asked for separate edits to images for the presentation that day. The figures below are smaller copies of the originals.
 
-![Original oscilloscope and supply photo IMG_1145](figures/bench-1145.jpg)
+![Original oscilloscope and supply photo IMG_1145](bench-1145.jpg)
 
 **Figure 8.** Wide bench view (IMG_1145).
 
-![Original photograph IMG_1146 showing PCB connection and oscilloscope](figures/bench-1146.jpg)
+![Original photograph IMG_1146 showing PCB connection and oscilloscope](bench-1146.jpg)
 
 **Figure 9.** Second bench view (IMG_1146). To redo the audio check, I'd label the channel and probe point, note the 32 Ω load and test tone, and save the scope measurement with the capture.
 
@@ -348,4 +348,4 @@ My max error was **0.08 BPM**; slide 10 says **0.05 BPM**. Both pass ±1 BPM. I 
 
 1. L. M. Anderson et al. "What is the Effect of Changing Running Step Rate on Injury, Performance and Biomechanics? A Systematic Review and Meta-analysis." *Sports Medicine – Open*, 2022. Background for the cadence goal. [Record](https://pubmed.ncbi.nlm.nih.gov/36057913/)
 2. R. J. Bood, M. Nijssen, J. van der Kamp and M. Roerdink. "The Power of Auditory-Motor Synchronization in Sports: Enhancing Running Performance by Coupling Cadence with the Right Beats." *PLOS ONE* 8(8), e70758, 2013. [Paper](https://doi.org/10.1371/journal.pone.0070758)
-3. Our design doc also cites EN 50332-1 (portable audio measurement), IEC 62133-2 (lithium cells), the USB Type-C spec, IPC-2221 (PCB design), IEEE Code of Ethics §7.8 and the UIUC ECE 445 battery safety guidance. [Design doc pp. 32–36](evidence/design-document.txt)
+3. Our design doc also cites EN 50332-1 (portable audio measurement), IEC 62133-2 (lithium cells), the USB Type-C spec, IPC-2221 (PCB design), IEEE Code of Ethics §7.8 and the UIUC ECE 445 battery safety guidance.
