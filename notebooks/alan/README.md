@@ -20,7 +20,9 @@ Entries are in date order. Figures and equations are numbered through the whole 
 | 2026-12-04 | [IMU debugging](#2026-12-04--imu-debugging) |
 | 2026-12-04 | [Recorded IMU data and replay mode](#2026-12-04--recorded-imu-data-and-replay-mode) |
 | 2026-12-04 | [Battery power and battery measurement](#2026-12-04--battery-power-and-battery-measurement) |
-| | [TA feedback](#ta-feedback) · [References](#references) |
+| 2026-12-09 | [Final verification](#2026-12-09--final-verification) |
+| 2026-12-10 | [Project status and unresolved issues](#2026-12-10--project-status-and-unresolved-issues) |
+| | [References](#references) |
 
 ---
 
@@ -449,9 +451,49 @@ flowchart LR
 
 ---
 
-## TA feedback
+## 2026-12-09 · Final verification
 
-*(To be added.)*
+> Covers the verification done for the final report, Dec 5–9. Power and audio measurements were taken with the team; the firmware checks are mine.
+
+**Objective:** record final results against the requirements and verification table.
+
+**Power**
+- The board ran from an **LM3940IT** linear regulator on a breadboard (0.47 µF input, 47 µF output, on/off switch), feeding J201 pin 7 (+3.3 V) and pin 3 (GND).
+- As the battery discharged from 4.1 V to 3.8 V, the rail read **3.24–3.31 V**, inside 3.135–3.465 V.
+- Shutdown measured at **3.312 V** (requirement 3.30 ± 0.05 V).
+- Played music in Follow mode on recorded data for **2 h 40 min** from a full charge (requirement ≥ 2 h).
+- TPS63020 re-check: 3–4 mA input current and **12 mV** output at 3.7 V in. The path through L301 read megohms, not under 1 Ω, after more than five resolders, so the fault is somewhere in that path, not necessarily the inductor itself.
+
+**Firmware (mine)**
+- Simulated step from 160 to 175 spm: tempo within ±1 BPM of 175 in **under 4 s** (requirement ≤ 10 s).
+- Stretch ratio never logged outside 0.90–1.10; songs switched at the limit.
+- Buffer-underrun counter stayed at **0** over 10 min of playback.
+
+**Audio and controls**
+- Output **60.4 mV RMS** into 32 Ω at full volume (limit 150 mV RMS); DC offset **3.375 mV** (limit ±5 mV).
+- Test tones from 20 Hz to 20 kHz stayed within ±1 dB of 1 kHz.
+- OLED and all five buttons worked on battery alone; pull-up current at most 0.34 mA (limit 0.36 mA).
+
+---
+
+## 2026-12-10 · Project status and unresolved issues
+
+**Objective:** close out the open follow-ups from earlier entries.
+
+**Resolved or worked around**
+- Crystal: runs on the internal oscillator at 84 MHz (Eq. 9).
+- SD card and audio: working after reflows and the 4.8 MHz SDIO clock (Eq. 10).
+- No working IMU: cadence code verified on recorded phone data (Table 5) and replay mode (`FW_MODE 4`).
+- No working converter: board runs from the LM3940IT regulator.
+
+**Unresolved**
+- **IMU:** every ICM-42688-P we fitted reads 0x00 from all registers. I first concluded it was a chip-level fault (2026-12-04); after more replacement parts behaved the same way, a board-level cause can't be ruled out either. The ±1 spm requirement was only verified on recorded data, never on a runner.
+- **TPS63020 / L301:** the fault in that path was never found, so the onboard power subsystem is unverified.
+- **Onboard charger:** not tested. It shares the battery node with the faulty converter, so the cell was not charged through it, following the course battery safety guidelines [8].
+- **Battery percentage:** the 100 kΩ sense wiring and the divider ratio change from 2 to 3 (Eq. 13) were not completed, so the screen still shows `--%`.
+- **Regulator range:** the LM3940IT needs its input above 3.3 V plus its dropout, so it can't use the bottom of the battery's 3.0–4.2 V range.
+
+**Next steps (if the project continued):** an ICM-42688-P from Digi-Key or Mouser, finding the fault in the L301/TPS63020 path, then the battery-sense rework.
 
 ---
 
