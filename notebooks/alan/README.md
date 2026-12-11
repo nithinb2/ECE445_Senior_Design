@@ -38,7 +38,7 @@ Entries are in date order. Figures and equations are numbered through the whole 
 **Project idea (from the proposal and design document).** Most runners carry a phone for music, and a fixed playlist doesn't follow their pace. Cadence (steps per minute) is one of the few things a runner can change, and a higher step rate lowers loads on the ankle, knee and hip [1]. Runners also hold the steadiest cadence when the beat matches their own steps [2].
 
 The device clips to the waistband. An IMU measures cadence, and the player:
-- **Follow mode:** picks a song near that tempo and time-stretches it (WSOLA, pitch unchanged) to match the runner exactly.
+- **Follow mode:** picks a song near that tempo and time-stretches it (WSOLA [8], pitch unchanged) to match the runner exactly.
 - **Target mode:** holds a chosen tempo and muffles the music with a low-pass filter when the runner drifts off pace.
 
 **High-level requirements**
@@ -64,7 +64,7 @@ flowchart LR
 ```
 *Figure 1. System block diagram.*
 
-**Design decisions**
+**Design decisions** (from the part datasheets [6])
 
 | Choice | Reason |
 |---|---|
@@ -78,10 +78,10 @@ flowchart LR
 
 **Calculations**
 
-- Eq. 1. 3.3 V feedback divider (TPS63020 datasheet): R1/R2 = V_OUT/V_FB − 1 = 3.3/0.5 − 1 = 5.6. With R2 = 100 kΩ and R1 = 560 kΩ, V_OUT = 0.5 × (1 + 560/100) = **3.30 V**.
+- Eq. 1. 3.3 V feedback divider (TPS63020 datasheet [6]): R1/R2 = V_OUT/V_FB − 1 = 3.3/0.5 − 1 = 5.6. With R2 = 100 kΩ and R1 = 560 kΩ, V_OUT = 0.5 × (1 + 560/100) = **3.30 V**.
 - Eq. 2. Battery current, from a 102 mA typical load with a 1.5× margin, 90% efficiency and a 3.7 V average: I_BAT = (3.3 × 0.102 × 1.5) / (0.9 × 3.7) = **152 mA**.
 - Eq. 3. Run time using 75% of 1200 mAh: t = 900 mAh / 152 mA = **5.9 h**. That's above the 2 h requirement.
-- Eq. 4. Volume cap: amp gain |G| = R_F/R_IN = 2.2 kΩ / 33 kΩ = 0.067, so V_out,max = 2.1 V × 0.067 = **140 mV RMS**. That's under the 150 mV limit of EN 50332 [4]. The low gain is **intentional**.
+- Eq. 4. Volume cap: amp gain |G| = R_F/R_IN = 2.2 kΩ / 33 kΩ = 0.067, so V_out,max = 2.1 V × 0.067 = **140 mV RMS**. That's under the 150 mV limit of EN 50332 [3]. The low gain is **intentional**.
 - Eq. 5. OLED chunk time: (1 + 1 + 32 bytes) × 9 bits / 400 kHz = **0.765 ms**.
 - Eq. 6. Cadence from the autocorrelation lag k: cadence = 60 × f_s / k. At f_s = 200 Hz, 190 spm is k = 63.16. Whole-number lags only reach 190.5 or 187.5 spm, so the error could be up to 1.5 spm.
 - Eq. 7. Parabolic peak refinement: δ = 0.5 × (r[k−1] − r[k+1]) / (r[k−1] − 2r[k] + r[k+1]). The design document's tolerance analysis (§2.8) puts the worst-case error at **0.036 spm** after this refinement.
@@ -126,7 +126,7 @@ flowchart LR
   - Autocorrelation scored at 1–4 beat periods over 60–200 BPM, in 0.05 BPM steps.
   - A log-normal prior centred on 120 BPM chooses between half- and double-tempo.
 - **Index:** writes `INDEX.CSV` with columns file, bpm, confidence, first_beat_s, duration_s and title.
-- A WSOLA prototype, and unit tests using synthetic click tracks.
+- A WSOLA prototype following Verhelst and Roelands [8], and unit tests using synthetic click tracks.
 
 **Decision:** with tempo analysis done offline, the MCU's work is a table lookup plus a ±10% stretch.
 
@@ -169,7 +169,7 @@ flowchart LR
 - **PC tests** (`firmware/team40/test`), all passing:
   - Cadence within ±1 spm on simulated running at 140–190 spm across random seeds, settling within 6 s after a step.
   - The design document's checks run through the UART commands: 150/170/190 spm within ±1 BPM, 160 → 175 spm converging within 10 s, stretch ratio staying within 0.90–1.10, and zero buffer underruns.
-- **PC demo** (`firmware/team40/demo`): plays music through the laptop using the same playback code, with the arrow keys as cadence. It includes six 30 s clips by Kevin MacLeod, licensed CC BY 4.0 [13].
+- **PC demo** (`firmware/team40/demo`): plays music through the laptop using the same playback code, with the arrow keys as cadence. It includes six 30 s clips by Kevin MacLeod, licensed CC BY 4.0 [9].
 
 **Result:** all requirements that can be tested without hardware pass in simulation.
 
@@ -290,7 +290,7 @@ flowchart LR
 **Objective:** give full BPM coverage with full-length songs.
 
 **Work done**
-- Downloaded **18 full-length songs** by Kevin MacLeod (incompetech.com, CC BY 4.0 [13]), spanning 84–200 BPM.
+- Downloaded **18 full-length songs** by Kevin MacLeod (incompetech.com, CC BY 4.0 [9]), spanning 84–200 BPM.
 - Converted them with `music_prep` and checked every tempo with the beat detector (Table 3).
 - Replaced the six 30 s clips. Copies are in `tools/music_prep/sd_card`, and the card's own files are `INDEX.CSV` and `CREDITS.TXT`.
 - Read the card back and confirmed the files are byte-identical.
@@ -314,7 +314,7 @@ flowchart LR
 **Objective:** get the ICM-42688-P to answer. WHO_AM_I (register 0x75) should read 0x47 and reads 0x00.
 
 **Checks that passed**
-- Firmware against the datasheet [9]: register addresses, the read bit (0x80 | reg), SPI mode 0, and clock speed.
+- Firmware against the datasheet [5]: register addresses, the read bit (0x80 | reg), SPI mode 0, and clock speed.
 - Footprint against the datasheet: pin order counter-clockwise from the top, 4-pin edges along the 2.5 mm side, 0.5 mm pitch.
 - With the IMU removed, STM32 pins 20, 21, 22 and 23 have continuity to IMU pads 12 (CS), 13 (SCK), 1 (MISO) and 14 (MOSI).
 - No shorts to GND or 3.3 V.
@@ -367,7 +367,7 @@ flowchart LR
 - Check the cadence algorithm on real motion data.
 - Run the whole system on the board without the IMU.
 
-**Data:** iPhone 16 Pro with the Sensor Logger app [11], recorded 2026-12-04 at 03:47.
+**Data:** iPhone 16 Pro with the Sensor Logger app [7], recorded 2026-12-04 at 03:47.
 - `AccelerometerUncalibrated.csv` (gravity included, in g)
 - 16 564 samples at **100.5 Hz** over **164.8 s**
 - The cadence steps from **120 to 190 spm in stages of 10**, about 20 s each, visible in the spectrum.
@@ -489,7 +489,7 @@ flowchart LR
 **Unresolved**
 - **IMU:** every ICM-42688-P we fitted reads 0x00 from all registers. I first concluded it was a chip-level fault (2026-12-04); after more replacement parts behaved the same way, a board-level cause can't be ruled out either. The ±1 spm requirement was only verified on recorded data, never on a runner.
 - **TPS63020 / L301:** the fault in that path was never found, so the onboard power subsystem is unverified.
-- **Onboard charger:** not tested. It shares the battery node with the faulty converter, so the cell was not charged through it, following the course battery safety guidelines [8].
+- **Onboard charger:** not tested. It shares the battery node with the faulty converter, so the cell was not charged through it, following the course battery safety guidelines [4].
 - **Battery percentage:** the 100 kΩ sense wiring and the divider ratio change from 2 to 3 (Eq. 13) were not completed, so the screen still shows `--%`.
 - **Regulator range:** the LM3940IT needs its input above 3.3 V plus its dropout, so it can't use the bottom of the battery's 3.0–4.2 V range.
 
@@ -501,14 +501,10 @@ flowchart LR
 
 1. R. W. Anderson et al., "What is the effect of changing running step rate on injury, performance and biomechanics? A systematic review and meta-analysis," *Sports Medicine – Open*, vol. 8, no. 1, 2022.
 2. E. Van Dyck et al., "The power of auditory-motor synchronization in sports: Enhancing running performance by coupling cadence with the right beats," *PLOS ONE*, vol. 8, no. 8, 2013.
-3. IEEE, "IEEE Code of Ethics," IEEE Policies §7.8, 2020.
-4. EN 50332-1, *Sound system equipment – Headphones and earphones associated with portable audio equipment – Maximum sound pressure level measurement methodology*.
-5. IEC 62133-2, *Safety requirements for portable sealed secondary lithium cells*.
-6. USB Implementers Forum, *USB Type-C Cable and Connector Specification*.
-7. IPC-2221, *Generic Standard on Printed Board Design*.
-8. ECE 445, "General Battery Safety," University of Illinois Urbana-Champaign.
-9. TDK InvenSense, *ICM-42688-P Datasheet*, DS-000347.
-10. Texas Instruments datasheets: *PCM510xA* (DAC), *TPA6138A2* (SLOS704), *TPS63020*; Microchip *MCP73831*; STMicroelectronics *STM32F401xB/C* datasheet and RM0368 reference manual.
-11. K. T. H. Choi, *Sensor Logger* (iOS app), used to record the phone accelerometer data.
-12. W. Verhelst and M. Roelands, "An overlap-add technique based on waveform similarity (WSOLA) for high quality time-scale modification of speech," *Proc. IEEE ICASSP*, 1993.
-13. K. MacLeod, music from incompetech.com, licensed under CC BY 4.0. Track list in `tools/music_prep/sd_card/CREDITS.txt`.
+3. EN 50332-1, *Sound system equipment – Headphones and earphones associated with portable audio equipment – Maximum sound pressure level measurement methodology*.
+4. ECE 445, "General Battery Safety," University of Illinois Urbana-Champaign.
+5. TDK InvenSense, *ICM-42688-P Datasheet*, DS-000347.
+6. Texas Instruments datasheets: *PCM510xA* (DAC), *TPA6138A2* (SLOS704), *TPS63020*; Microchip *MCP73831*; STMicroelectronics *STM32F401xB/C* datasheet and RM0368 reference manual.
+7. K. T. H. Choi, *Sensor Logger* (iOS app), used to record the phone accelerometer data.
+8. W. Verhelst and M. Roelands, "An overlap-add technique based on waveform similarity (WSOLA) for high quality time-scale modification of speech," *Proc. IEEE ICASSP*, 1993.
+9. K. MacLeod, music from incompetech.com, licensed under CC BY 4.0. Track list in `tools/music_prep/sd_card/CREDITS.txt`.
